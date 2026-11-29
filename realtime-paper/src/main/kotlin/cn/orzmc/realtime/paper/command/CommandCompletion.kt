@@ -8,6 +8,8 @@ data class CompletionDevice(
     val name: String,
     val enabled: Boolean,
     val slots: Int,
+    /** Slots that already have a position; `place` suggests the others first. */
+    val placedSlots: Set<Int> = emptySet(),
 )
 
 /**
@@ -15,8 +17,10 @@ data class CompletionDevice(
  * clocks and the sender's permissions.
  *
  * Completion mirrors the grammar exactly: the first token is a verb or a clock
- * name, `create` completes its option keywords, and every verb that takes a clock
- * completes clock names before anything else.
+ * name, `create` completes its option keywords and their values, and every verb
+ * that takes a clock completes clock names before anything else. Suggestions are
+ * filtered by the same permission the command itself checks, so completion never
+ * offers something that would be refused.
  */
 object CommandCompletion {
     private val FACINGS = listOf("north", "south", "east", "west")
@@ -60,25 +64,47 @@ object CommandCompletion {
         }
 
         return when (val verb = typed[0].lowercase(Locale.ROOT)) {
-            CommandSyntax.CREATE -> createCandidates(typed.drop(1), raw) { matching(it) }
-            CommandSyntax.ON, CommandSyntax.OFF, CommandSyntax.REMOVE ->
-                if (typed.size == 1) matching(deviceNames()) else emptyList()
+            CommandSyntax.CREATE ->
+                if (hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) {
+                    createCandidates(typed.drop(1), raw) { matching(it) }
+                } else {
+                    emptyList()
+                }
+            CommandSyntax.ON, CommandSyntax.OFF ->
+                if (typed.size == 1 && hasPermission(RealTimeCommandHandler.TOGGLE_PERMISSION)) {
+                    matching(deviceNames())
+                } else {
+                    emptyList()
+                }
+            CommandSyntax.REMOVE ->
+                if (typed.size == 1 && hasPermission(RealTimeCommandHandler.RETIRE_PERMISSION)) {
+                    matching(deviceNames())
+                } else {
+                    emptyList()
+                }
             CommandSyntax.PLACE -> {
+                if (!hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) return emptyList()
                 if (typed.size == 1) return matching(deviceNames())
+                if (typed.size > 2) return emptyList()
                 val device = devices.firstOrNull { it.name.equals(typed[1], ignoreCase = true) } ?: return emptyList()
-                if (typed.size == 2) matching((0 until device.slots).map { it.toString() }) else emptyList()
+                // Offer the slots that still need a position first; once every slot has
+                // one, all slots are offered so a placed one can be moved.
+                val missing = (0 until device.slots).filter { it !in device.placedSlots }
+                val slots = missing.ifEmpty { (0 until device.slots).toList() }
+                matching(slots.map { it.toString() })
             }
             CommandSyntax.UPDATE ->
-                if (typed.size == 1) {
+                if (typed.size == 1 && hasPermission(RealTimeCommandHandler.UPDATE_PERMISSION)) {
                     matching(listOf(CommandSyntax.UPDATE_CHECK, CommandSyntax.UPDATE_DOWNLOAD))
                 } else {
                     emptyList()
                 }
             CommandSyntax.CLEANUP -> {
-                if (typed.size == 1) return matching(listOf("retry", "dismiss"))
-                if (typed.size == 2 && !typed[1].equals("retry", true) && !typed[1].equals("dismiss", true)) {
-                    return emptyList()
-                }
+                if (!hasPermission(RealTimeCommandHandler.VIEW_PERMISSION)) return emptyList()
+                if (typed.size == 1) return matching(listOf(RETRY, DISMISS))
+                if (typed.size != 2) return emptyList()
+                if (!typed[1].equals(RETRY, true) && !typed[1].equals(DISMISS, true)) return emptyList()
+                if (!hasPermission(RealTimeCommandHandler.RETIRE_PERMISSION)) return emptyList()
                 matching(cleanupJobIds)
             }
             else -> emptyList()
@@ -87,8 +113,11 @@ object CommandCompletion {
 
     /**
      * `create` takes the clock name first, so only its options are completed.
-     * `at` wants three integers (nothing to suggest) and `facing` wants a compass
-     * keyword.
+     *
+     * Three rules keep the suggestions on the next legal step: coordinates after
+     * `at` suppress everything until the triple is complete, `facing` suggests its
+     * four compass values, and options already on the line are not offered again
+     * (the parser would report a duplicate).
      */
     private fun createCandidates(
         rest: List<String>,
@@ -96,23 +125,28 @@ object CommandCompletion {
         matching: (List<String>) -> List<String>,
     ): List<String> {
         if (rest.isEmpty()) return emptyList()
-        val last = rest.last().lowercase(Locale.ROOT)
-        val previous = rest.getOrNull(rest.size - 2)?.lowercase(Locale.ROOT)
-        return when {
-            last == "facing" || previous == "facing" -> matching(FACINGS)
-            last == "at" || isCoordinatePosition(rest) -> emptyList()
-            else ->
-                matching(
-                    OutputResolution.entries.map { it.configValue } +
-                        listOf("manual", "nodisplay", "at", "facing"),
-                )
-        }
+        val options = rest.drop(1).map { it.lowercase(Locale.ROOT) }
+        val atIndex = options.indexOfLast { it == AT }
+        if (atIndex >= 0 && options.size - atIndex - 1 < 3) return emptyList()
+        if (options.lastOrNull() == FACING) return matching(FACINGS)
+
+        val used = options.toSet()
+        val reused = used.any { it == OutputResolution.MINUTE.configValue || it == OutputResolution.SECOND.configValue }
+        val candidates =
+            buildList {
+                if (!reused) addAll(OutputResolution.entries.map { it.configValue })
+                if (MANUAL !in used) add(MANUAL)
+                if (NO_DISPLAY !in used) add(NO_DISPLAY)
+                if (AT !in used) add(AT)
+                if (FACING !in used) add(FACING)
+            }
+        return matching(candidates)
     }
 
-    /** True while the three numbers after `at` are being typed. */
-    private fun isCoordinatePosition(rest: List<String>): Boolean {
-        val atIndex = rest.indexOfLast { it.equals("at", ignoreCase = true) }
-        if (atIndex < 0) return false
-        return rest.size - atIndex - 1 <= 3
-    }
+    private const val AT = "at"
+    private const val FACING = "facing"
+    private const val MANUAL = "manual"
+    private const val NO_DISPLAY = "nodisplay"
+    private const val RETRY = "retry"
+    private const val DISMISS = "dismiss"
 }
