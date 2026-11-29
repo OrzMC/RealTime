@@ -188,6 +188,7 @@ jobs:
               -PprojectVersion="$VERSION" \
               -PhangarProjectId="$HANGAR_PROJECT_ID" \
               -PhangarPaperVersions="26.3" \
+              -PhangarChangelogFile=dist/release-notes.md \
               :realtime-paper:publishPluginPublicationToHangar; then
               exit 0
             fi

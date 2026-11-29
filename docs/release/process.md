@@ -38,7 +38,10 @@ protected `release` job, use the same shaded JAR and the same changelog section 
 (not failed) while their project id or token is missing.
 
 - Hangar: `HANGAR_PROJECT_ID` (repository variable, the project **slug**) + `HANGAR_API_TOKEN` (environment secret,
-  `create_version` scope). Stable tags only.
+  `create_version` scope). Stable tags only. The **version description** comes from the release notes: the workflow
+  passes `-PhangarChangelogFile=dist/release-notes.md`, and the build script sends it through the publish plugin's
+  `changelog` field (cut at the last full line under 2,000 characters; Hangar rejects oversized descriptions).
+  Without that property a manual publish falls back to the `CHANGELOG.md` section of the version being published.
 - Modrinth: `MODRINTH_PROJECT_ID` (repository variable) + `MODRINTH_TOKEN` (environment secret, `CREATE_VERSION` scope).
   Loaders are `paper` + `folia`, game version `26.3`.
 

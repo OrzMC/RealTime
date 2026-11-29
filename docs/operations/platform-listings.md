@@ -40,7 +40,7 @@
 |---|---|---|
 | Hangar | Description / Category / Keywords | `Gameplay`、`redstone, time, clock, utility, folia`；一句话 **111 字符、结尾少一个句号**（应为 112 字符，只能网页改） |
 | Hangar | 主页（长描述）| `scripts/hangar-page.sh` 推送并读回校验，与本文逐字一致（正文 4,555 字符，页面接口回读 4,567 字符） |
-| Hangar | 版本描述 | **`0.5.0`–`0.10.0` 全为空（`*No description provided*`）**，`0.4.0` 仍是 `MVP Version`；发布插件不传版本描述、Hangar API 也没有编辑版本的端点 → 只能网页逐版补 |
+| Hangar | 版本描述 | **`0.5.0`–`0.10.0` 是空的（`*No description provided*`）**，`0.4.0` 仍是 `MVP Version`：这些版本发布时构建脚本还没设置 `changelog`。现已自动化（见「版本页文案」），新版本会带上发布说明；旧版本只能网页补（API 无编辑端点） |
 | Modrinth | `description` / `body` | `scripts/modrinth-page.sh` 推送，读回验证一致（112 / 4,555 字符）|
 | Modrinth | 版本列表 | `0.4.0`–`0.10.0` 共 7 个版本均已在 API 侧创建；项目仍 `processing`（Under Review），匿名读不到版本对象 |
 | Modrinth | 截图 `gallery` | `[]`，建议补 1–2 张 |
@@ -235,9 +235,13 @@ Modrinth 项目此时仍在 Under Review：令牌能读项目本体（简介/长
 
 ## 版本页文案（Hangar 的 version description）
 
-现状（2026-11-29 实测）：`0.4.0` 是 `MVP Version`，`0.5.0`–`0.10.0` **全部为空**（页面上显示
-`*No description provided*`）。原因：Hangar 发布走 `hangar-publish-plugin`，其 `version` 配置里没有描述字段，
-Hangar API 也没有"编辑已存在版本"的端点 —— **发布工作流不会、也没法写版本描述**。
+**新版本自动带上**（2026-11-29 起）：`hangar-publish-plugin` 的 publication 有 `changelog` 字段，构建脚本现在把它
+设成发布说明——发布工作流用 `-PhangarChangelogFile=dist/release-notes.md` 传入与 GitHub Release 相同的文本
+（超过 2,000 字符按整行截断；手动发布时回退到 `CHANGELOG.md` 对应版本段）。
+`./gradlew :realtime-paper:printHangarChangelog -PprojectVersion=X.Y.Z` 可以预览实际会发送的内容。
 
-处理方式（只能网页逐版补）：打开 <https://hangar.papermc.io/OrzMC/RealTime/versions>，按 `CHANGELOG.md` 对应段落
-填每个版本的描述；`0.10.0` 建议直接贴「安装与升级须知（0.10.0）」那几条。以后每次发版后同样手工补一次。
+**已发布的 `0.4.0`–`0.10.0` 仍是空的**（`0.4.0` 是 `MVP Version`）：这些版本发布时构建脚本还没有设置 `changelog`。
+Hangar v1 API 没有"编辑已存在版本"的端点（`PATCH/POST/PUT /api/v1/projects/{slug}/versions/{version}` 实测 405，
+`/edit`、`/description` 子路径 404），所以**只能网页逐版补**：打开
+<https://hangar.papermc.io/OrzMC/RealTime/versions>，按 `CHANGELOG.md` 对应段落填；`0.10.0` 建议贴
+「安装与升级须知（0.10.0）」。
