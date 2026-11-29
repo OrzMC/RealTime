@@ -1,6 +1,6 @@
 # PR21 — 命令提示与帮助文案对齐（语法单一来源、缺参数说清楚、拼错给建议）
 
-> 状态：locally verified（PR 待开）｜创建：2026-11-27 ｜依赖：无
+> 状态：CI verified（[PR #90](https://github.com/OrzMC/RealTime/pull/90)，待人工审查）｜创建：2026-11-27 ｜依赖：无
 >
 > 证据见文末「证据」表；未合并前状态停在 `locally verified`。
 
@@ -64,7 +64,7 @@
 - 兼容性：**不改变任何命令的执行结果**——只改错误提示、帮助文本、hint 行与保留名集合。
   `messages.yml` 新增键全部是"可选键"（缺失时回退内置默认），老配置文件不需要迁移；
   被删掉的 `command.info.global-enabled` / `command.info.command-enabled` 从必填列表移除，因此老文件继续可用。
-- 报告状态词：`planned` → `implemented` → `locally verified`。
+- 报告状态词：`planned` → `implemented` → `locally verified` → `CI verified`。
 
 ## 验收标准
 
@@ -88,7 +88,7 @@
 | `bash scripts/extract-release-notes.sh 0.1.0` | exit 0 | 2026-11-27 |
 | `./scripts/verify.sh` | **本机跑不通（非本改动引入）**：CRLF 门禁把回车符传给本机 Git Bash 的 `git grep` 时变成空模式，导致列出全部文件；同一命令在父仓库 `OrzMC/OrzMC` 上同样失败 → 环境问题，已逐条跑等价门禁（上表） | 2026-11-27 |
 | `bash scripts/distribution-check.sh` | **跳过**：本机没有 `jq`（`line 91: jq: command not found`），CI 会跑 | 2026-11-27 |
-| PR CI（job 列表） | 待开 PR | — |
+| PR CI（[#90](https://github.com/OrzMC/RealTime/pull/90)） | `verify` pass、`validate` pass、`smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke`（Paper + Folia）全部 pass，3 个 workflow 全绿 | 2026-11-27 |
 | 真机/冒烟 | 不适用（无世界写入/调度路径变化；`smoke-server.sh` 断言的 `/rtime` 概览文案未改） | — |
 | 合并提交 | — | — |
 
