@@ -12,8 +12,14 @@ import java.util.UUID
  * clock). Everything else is a verb. Options are keywords, so their order never
  * matters and a typo can be reported by name instead of falling back to the usage
  * text.
+ *
+ * Every verb owns exactly one syntax line (`command.syntax.*`). The help page and
+ * the usage error render that same line, so the two can no longer drift apart.
  */
 object CommandSyntax {
+    /** The required template that wraps a syntax line with a "usage:" label. */
+    const val USAGE_KEY: String = "command.usage"
+
     /** A clock shows seconds unless `minute` is asked for. */
     val DEFAULT_RESOLUTION: OutputResolution = OutputResolution.SECOND
 
@@ -35,9 +41,6 @@ object CommandSyntax {
     const val UPDATE_CHECK = "check"
     const val UPDATE_DOWNLOAD = "download"
 
-    /** A clock may not be named after a verb, or `/rtime <name>` would be ambiguous. */
-    val RESERVED_NAMES: Set<String> = VERBS.toSet()
-
     /** Verbs that existed before 0.6.0, with what replaced them. */
     private val REMOVED_VERBS: Map<String, String> =
         mapOf(
@@ -48,6 +51,33 @@ object CommandSyntax {
             "set" to "/rtime place",
             "now" to "/rtime",
         )
+
+    /**
+     * A clock may not be named after any accepted word, or `/rtime <name>` would be
+     * ambiguous. Removed verbs count too: they are still intercepted before the
+     * clock lookup, so such a clock could be created but never shown again.
+     */
+    val RESERVED_NAMES: Set<String> = VERBS.toSet() + REMOVED_VERBS.keys
+
+    /** Message key holding the syntax of each verb; help and usage errors both use it. */
+    val SYNTAX_KEYS: Map<String, String> =
+        mapOf(
+            CREATE to "command.syntax.create",
+            ON to "command.syntax.toggle",
+            OFF to "command.syntax.toggle",
+            PLACE to "command.syntax.place",
+            REMOVE to "command.syntax.remove",
+            STATUS to "command.syntax.status",
+            CLEANUP to "command.syntax.cleanup",
+            UPDATE to "command.syntax.update",
+            HELP to "command.syntax.help",
+            RELOAD to "command.syntax.reload",
+        )
+
+    /** Syntax of the two read-only forms; the help page renders them directly. */
+    const val OVERVIEW_SYNTAX_KEY: String = "command.syntax.time"
+
+    const val DEVICE_SYNTAX_KEY: String = "command.syntax.device"
 
     sealed interface Invocation {
         data object Overview : Invocation
@@ -96,10 +126,17 @@ object CommandSyntax {
             val replacement: String,
         ) : Invocation
 
-        /** Parse error; [key] is a message key and [placeholders] fill it in. */
+        /**
+         * Parse error; [key] is a message key and [placeholders] fill it in.
+         *
+         * [usageKey] names the syntax line of the verb that was typed (`command.syntax.*`);
+         * the caller renders it into the `{usage}` slot of [USAGE_KEY] when [key] is the
+         * generic usage error, so the report always says how the verb is spelled.
+         */
         data class Invalid(
             val key: String,
             val placeholders: Map<String, String> = emptyMap(),
+            val usageKey: String? = null,
         ) : Invocation
     }
 
@@ -156,34 +193,35 @@ object CommandSyntax {
         REMOVED_VERBS[verb]?.let { replacement -> return Invocation.Removed(verb, replacement) }
         return when (verb) {
             CREATE -> parseCreate(rest)
-            ON, OFF -> parseToggle(verb == ON, rest)
+            ON, OFF -> parseToggle(verb, rest)
             PLACE -> parsePlace(rest)
-            REMOVE -> parseName(rest) { Invocation.Remove(it) }
-            STATUS -> if (rest.isEmpty()) Invocation.Status else usage()
+            REMOVE -> parseName(REMOVE, rest) { Invocation.Remove(it) }
+            STATUS -> if (rest.isEmpty()) Invocation.Status else usage(STATUS)
             CLEANUP -> parseCleanup(rest)
             UPDATE -> parseUpdate(rest)
-            HELP -> if (rest.isEmpty()) Invocation.Help else usage()
-            RELOAD -> if (rest.isEmpty()) Invocation.Reload else usage()
+            HELP -> if (rest.isEmpty()) Invocation.Help else usage(HELP)
+            RELOAD -> if (rest.isEmpty()) Invocation.Reload else usage(RELOAD)
             // Anything else is a clock name: `/rtime lobby` reads one clock.
             else -> Invocation.ShowDevice(args[0])
         }
     }
 
     private fun parseToggle(
-        enabled: Boolean,
+        verb: String,
         rest: List<String>,
-    ): Invocation = parseName(rest) { name -> Invocation.Toggle(name, enabled) }
+    ): Invocation = parseName(verb, rest) { name -> Invocation.Toggle(name, verb == ON) }
 
     private fun parseName(
+        verb: String,
         rest: List<String>,
         build: (String) -> Invocation,
     ): Invocation {
-        if (rest.size != 1) return usage()
+        if (rest.size != 1) return usage(verb)
         return build(rest.single())
     }
 
     private fun parseCreate(rest: List<String>): Invocation {
-        val name = rest.firstOrNull() ?: return usage()
+        val name = rest.firstOrNull() ?: return usage(CREATE)
         if (name.lowercase(Locale.ROOT) in RESERVED_NAMES) {
             return Invocation.Invalid("command.create.reserved-name", mapOf("name" to name))
         }
@@ -215,11 +253,20 @@ object CommandSyntax {
                     if (at != null) {
                         return Invocation.Invalid("command.create.duplicate-option", mapOf("value" to rest[index]))
                     }
-                    val parsed =
-                        parseCoordinates(rest.drop(index + 1))
-                            ?: return Invocation.Invalid(
-                                "command.create.missing-coordinates",
+                    val tokens = rest.drop(index + 1)
+                    val parsed = parseCoordinates(tokens)
+                    if (parsed == null) {
+                        // Three tokens that are not integers and fewer than three are
+                        // different mistakes; say which one happened.
+                        return if (tokens.size >= 3) {
+                            Invocation.Invalid(
+                                "command.create.invalid-coordinate",
+                                mapOf("value" to tokens.take(3).joinToString(" ")),
                             )
+                        } else {
+                            Invocation.Invalid("command.create.missing-coordinates")
+                        }
+                    }
                     at = parsed.first
                     index += 1 + parsed.second
                 }
@@ -227,7 +274,9 @@ object CommandSyntax {
                     if (facing != null) {
                         return Invocation.Invalid("command.create.duplicate-option", mapOf("value" to rest[index]))
                     }
-                    val value = rest.getOrNull(index + 1) ?: ""
+                    val value =
+                        rest.getOrNull(index + 1)
+                            ?: return Invocation.Invalid("command.create.missing-facing")
                     facing =
                         LayoutAxis.fromFacing(value)
                             ?: return Invocation.Invalid("command.create.invalid-facing", mapOf("value" to value))
@@ -243,10 +292,11 @@ object CommandSyntax {
     }
 
     private fun parsePlace(rest: List<String>): Invocation {
-        val name = rest.firstOrNull() ?: return usage()
+        val name = rest.firstOrNull() ?: return usage(PLACE)
+        val slotToken = rest.getOrNull(1) ?: return usage(PLACE)
         val slot =
-            rest.getOrNull(1)?.toIntOrNull()
-                ?: return Invocation.Invalid("command.place.invalid-slot", mapOf("value" to (rest.getOrNull(1) ?: "")))
+            slotToken.toIntOrNull()
+                ?: return Invocation.Invalid("command.place.invalid-slot", mapOf("value" to slotToken))
         if (slot < 0) return Invocation.Invalid("command.place.invalid-slot", mapOf("value" to slot.toString()))
         val coordinates =
             when (rest.size) {
@@ -260,7 +310,7 @@ object CommandSyntax {
                     }
                     Coordinates(x, y, z)
                 }
-                else -> return usage()
+                else -> return usage(PLACE)
             }
         return Invocation.Place(name, slot, coordinates)
     }
@@ -272,9 +322,9 @@ object CommandSyntax {
                 when (rest[0].lowercase(Locale.ROOT)) {
                     UPDATE_CHECK -> Invocation.Update(UpdateAction.CHECK)
                     UPDATE_DOWNLOAD -> Invocation.Update(UpdateAction.DOWNLOAD)
-                    else -> usage()
+                    else -> usage(UPDATE)
                 }
-            else -> usage()
+            else -> usage(UPDATE)
         }
 
     private fun parseCleanup(rest: List<String>): Invocation =
@@ -284,12 +334,12 @@ object CommandSyntax {
                 val id =
                     rest.getOrNull(1)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                         ?: return Invocation.Invalid("command.cleanup.invalid-id", mapOf("id" to (rest.getOrNull(1) ?: "")))
-                if (rest.size != 2) return usage()
+                if (rest.size != 2) return usage(CLEANUP)
                 Invocation.Cleanup(
                     if (rest[0].equals("retry", true)) CleanupAction.Retry(id) else CleanupAction.Dismiss(id),
                 )
             }
-            else -> usage()
+            else -> usage(CLEANUP)
         }
 
     /**
@@ -303,5 +353,43 @@ object CommandSyntax {
         return Coordinates(x, y, z) to 3
     }
 
-    private fun usage(): Invocation = Invocation.Invalid("command.usage")
+    private fun usage(verb: String): Invocation = Invocation.Invalid(USAGE_KEY, usageKey = SYNTAX_KEYS[verb])
+
+    /**
+     * Suggests a verb for a token that was not recognised as one, so a typo reads as
+     * "did you mean /rtime create" instead of "no such clock".
+     *
+     * The first letter must match and at most two edits are allowed: that catches
+     * transpositions (`palce`), missing letters (`creat`) and truncations (`stat`)
+     * while staying quiet for ordinary clock names.
+     */
+    fun suggestVerbFor(token: String): String? {
+        val candidate = token.lowercase(Locale.ROOT)
+        if (candidate.length < 3) return null
+        return VERBS
+            .filter { it.first() == candidate.first() }
+            .map { it to editDistance(candidate, it) }
+            .filter { (_, distance) -> distance <= 2 }
+            .minByOrNull { (_, distance) -> distance }
+            ?.first
+    }
+
+    private fun editDistance(
+        left: String,
+        right: String,
+    ): Int {
+        var previous = IntArray(right.length + 1) { it }
+        var current = IntArray(right.length + 1)
+        left.forEachIndexed { leftIndex, leftChar ->
+            current[0] = leftIndex + 1
+            right.forEachIndexed { rightIndex, rightChar ->
+                val substitution = previous[rightIndex] + if (leftChar == rightChar) 0 else 1
+                current[rightIndex + 1] = minOf(previous[rightIndex + 1] + 1, current[rightIndex] + 1, substitution)
+            }
+            val swap = previous
+            previous = current
+            current = swap
+        }
+        return previous[right.length]
+    }
 }

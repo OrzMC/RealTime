@@ -169,4 +169,69 @@ class CommandSyntaxTest {
             assertTrue(removed.replacement.isNotBlank())
         }
     }
+
+    @Test
+    fun `a missing argument asks for that verb syntax instead of the help page`() {
+        val on = parse("on") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.usage", on.key)
+        assertEquals("command.syntax.toggle", on.usageKey)
+
+        val place = parse("place", "lobby") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.usage", place.key)
+        assertEquals("command.syntax.place", place.usageKey)
+
+        val cleanup = parse("cleanup", "retry") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.cleanup.invalid-id", cleanup.key)
+
+        val status = parse("status", "all") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.syntax.status", status.usageKey)
+    }
+
+    @Test
+    fun `every verb owns exactly one syntax line`() {
+        CommandSyntax.VERBS.forEach { verb ->
+            assertTrue(CommandSyntax.SYNTAX_KEYS[verb] != null, "no syntax key for $verb")
+            assertTrue(
+                CommandSyntax.SYNTAX_KEYS.getValue(verb).startsWith("command.syntax."),
+                "unexpected syntax key for $verb",
+            )
+        }
+    }
+
+    @Test
+    fun `create separates a missing facing value, a bad facing and bad coordinates`() {
+        assertEquals(
+            "command.create.missing-facing",
+            (parse("create", "lobby", "facing") as CommandSyntax.Invocation.Invalid).key,
+        )
+        val badCoordinates = parse("create", "lobby", "at", "a", "b", "c") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.create.invalid-coordinate", badCoordinates.key)
+        assertEquals("a b c", badCoordinates.placeholders["value"])
+        assertEquals(
+            "command.create.missing-coordinates",
+            (parse("create", "lobby", "at", "1", "2") as CommandSyntax.Invocation.Invalid).key,
+        )
+    }
+
+    @Test
+    fun `verbs that were removed are reserved clock names as well`() {
+        listOf("info", "list", "device", "demo", "set", "now").forEach { verb ->
+            assertTrue(CommandSyntax.RESERVED_NAMES.contains(verb), "$verb must be reserved")
+            assertEquals(
+                "command.create.reserved-name",
+                (parse("create", verb) as CommandSyntax.Invocation.Invalid).key,
+                "$verb must not be usable as a clock name",
+            )
+        }
+    }
+
+    @Test
+    fun `a mistyped verb is suggested, an ordinary clock name is not`() {
+        assertEquals("create", CommandSyntax.suggestVerbFor("creat"))
+        assertEquals("place", CommandSyntax.suggestVerbFor("Palce"))
+        assertEquals("status", CommandSyntax.suggestVerbFor("stat"))
+        assertEquals(null, CommandSyntax.suggestVerbFor("nope"))
+        assertEquals(null, CommandSyntax.suggestVerbFor("lobby"))
+        assertEquals(null, CommandSyntax.suggestVerbFor("on"))
+    }
 }

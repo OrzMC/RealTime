@@ -66,26 +66,39 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 
 ## 3. 命令
 
-**两读 + 五写 + 五个运维命令**（`status` / `cleanup` / `update` / `help` / `reload`），名字和槽位号都能 Tab 补全：
+**两读 + 五写 + 五个运维命令**（`status` / `cleanup` / `update` / `help` / `reload`），名字、槽位号和清理任务 ID
+都能 Tab 补全：
 
 | 命令 | 权限 | 默认 | 作用 |
 |---|---|---|---|
 | `/rtime` | `realtime.command` | 所有人 | 现在几点 + 所有钟（状态、精度、槽位数、未放置数量） |
-| `/rtime <钟名>` | `realtime.device.view` | 所有人 | 这台钟的详情：槽位坐标、未放置的槽位、下一步能做什么 |
+| `/rtime <钟名>` | `realtime.device.view` | 所有人 | 这台钟的详情：槽位坐标、未放置的槽位、你能执行的操作 |
 | `/rtime create <名字> [选项…]` | `realtime.device.edit` | OP | 在你面前建一台钟（详见 §6） |
 | `/rtime on <钟名>` / `/rtime off <钟名>` | `realtime.device.toggle` | OP | 开机 / 关机 |
 | `/rtime place <钟名> <槽位> [x y z]` | `realtime.device.edit` | OP | 把一个槽位摆到你看着的位置，**讲台立刻立起来** |
 | `/rtime remove <钟名>` | `realtime.device.retire` | OP | 拆掉并清理方块（要先 `off`） |
 | `/rtime status` | `realtime.device.view` | 所有人 | 版本/时区/模块状态 + 输出诊断计数器 |
-| `/rtime cleanup [retry\|dismiss <任务ID>]` | `view`（dismiss 要 `retire`） | OP | 拆钟后的清理队列 |
+| `/rtime cleanup [retry\|dismiss <任务ID>]` | `view`（retry / dismiss 要 `retire`） | OP | 拆钟后的清理队列（不带参数＝查看队列） |
 | `/rtime update [check\|download]` | `realtime.update` | OP | 检查新版本 / 下载到 `plugins/update/`（重启后生效） |
-| `/rtime help` | `realtime.command` | 所有人 | 一页帮助 |
+| `/rtime help` | `realtime.command` | 所有人 | 一页帮助（每行都是该动词的完整写法） |
 | `/rtime reload` | `realtime.admin` | OP | 重载配置 |
 
-- `realtime.admin` 包含上面全部权限。
-- 旧的 `/rtime info`、`/rtime list`、`/rtime device …`、`/rtime demo`、`/rtime set` **不再存在**，
+- `realtime.admin` 包含上面全部权限。`/rtime` 命令本身由 `realtime.command` 控制；读一台钟、看诊断、改钟分别是
+  `realtime.device.view` / `toggle` / `edit` / `retire`，**两者都要满足**（前者是 Bukkit 的命令门）。
+- 旧的 `/rtime info`、`/rtime list`、`/rtime device …`、`/rtime demo`、`/rtime set`、`/rtime now` **不再存在**，
   输入时会得到一行"已移除，改用 …"的提示。
 - 站得远、够不到目标方块时用显式坐标：`/rtime place clock 3 100 64 -20`。
+
+### 3.1 提示与补全
+
+- **写错就告诉你该怎么写**：漏参数（`/rtime on`、`/rtime place lobby`）会直接给出该动词的完整写法，而不是让你
+  自己再翻 `/rtime help`；`at`/`facing` 后面的问题会区分"少给了"和"给错了"。
+  `command.usage` 与 `command.help.*` 渲染的是同一份语法（`messages.yml` 的 `command.syntax.*`），改一处即可。
+- **拼错动词会猜**：`/rtime creat` → "没有这台钟：creat" + 一行"如果是要执行命令：/rtime create <名字> …"
+  （直接给出完整写法）。
+  钟名照常匹配，猜错了也不会执行任何东西。
+- **补全按权限给**：没权限的动词不会出现在 Tab 列表里；`/rtime <钟名>` 末尾的"操作"只列你能真正执行的命令，
+  只读玩家看到的是"需要哪些权限"。
 
 ## 4. 五分钟上手
 
@@ -129,7 +142,9 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 | `at <x> <y> <z>` | 显式原点（默认用你准星所指的方块，没有目标就用脚下那格） |
 | `facing <朝向>` | 钟延伸的方向（默认你面朝的方向；`north` = 朝 −z，`east` = 朝 +x …） |
 
-选项顺序随意、互不冲突。钟名不能和命令动词重名（`create`、`place` …），也不能和已有的钟重名。
+选项顺序随意、互不冲突。钟名不能和命令关键字重名（`create`、`place` …），**也不能用已移除的旧动词**
+（`info`、`list`、`device`、`demo`、`set`、`now`）——那些词仍会被当成命令解释，用它们当名字建出来的钟将没有
+`/rtime <钟名>` 入口。钟名也不能与已有的钟重名。
 
 ## 7. 逐位摆放（位置被占、或要装进现成的机器）
 

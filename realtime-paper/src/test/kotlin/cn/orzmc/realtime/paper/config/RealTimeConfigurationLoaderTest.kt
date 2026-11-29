@@ -27,7 +27,7 @@ class RealTimeConfigurationLoaderTest {
         assertEquals(true, configuration.commandEnabled)
         assertEquals("uuuu-MM-dd HH:mm:ss XXX", configuration.commandFormat)
         assertEquals("{prefix}clocks {count}", configuration.messages["command.overview.header"])
-        assertEquals("{prefix}device diagnostics", configuration.messages["command.status.header"])
+        assertEquals("{prefix}devices {configured} enabled {enabled} outputs {outputs}", configuration.messages["command.status.devices"])
     }
 
     @Test
@@ -60,7 +60,7 @@ class RealTimeConfigurationLoaderTest {
         val configuration = RealTimeConfigurationLoader().load(temporaryDirectory.toFile())
 
         assertEquals("{prefix}&b钟（{count}）", configuration.messages["command.overview.header"])
-        assertEquals("{prefix}&b运行状态", configuration.messages["command.status.header"])
+        assertEquals("{prefix}&7操作：{actions}", configuration.messages["command.device.hint"])
     }
 
     @Test
@@ -163,8 +163,6 @@ class RealTimeConfigurationLoaderTest {
                 version: '{prefix}version {version}'
                 timezone: '{prefix}timezone {timezone}'
                 locale: '{prefix}locale {locale}'
-                global-enabled: '{prefix}global {enabled}'
-                command-enabled: '{prefix}command {enabled}'
               reload:
                 success: '{prefix}reloaded'
                 failure: '{prefix}failed {reason}'
@@ -174,7 +172,6 @@ class RealTimeConfigurationLoaderTest {
               device:
                 unavailable: '{prefix}unavailable'
               status:
-                header: '{prefix}device diagnostics'
                 devices: '{prefix}devices {configured} enabled {enabled} outputs {outputs}'
                 checks: '{prefix}checks {checks} unloaded {unloaded} stale {stale}'
                 outcomes: '{prefix}changed {changed} unchanged {unchanged} invalid {invalid} failures {failures}'

@@ -10,20 +10,14 @@ description: Real-world time services and devices for Paper and Folia.
 commands:
   rtime:
     description: Query the real-world time and manage lectern clocks.
-    usage: |
-      /rtime                              现在几点 + 所有钟
-      /rtime <钟名>                        这台钟的详情
-      /rtime create <名字> [minute] [manual] [at x y z] [facing 朝向]
-                                          在你面前建一台钟（默认按秒，带展示方块，自动开机）
-      /rtime on|off <钟名>                 开机 / 关机
-      /rtime place <钟名> <槽位> [x y z]   把槽位摆到看着的位置（讲台立刻立起）
-      /rtime remove <钟名>                 拆掉并清理方块（先 off）
-      /rtime update [check|download]       检查新版本 / 下载到 plugins/update（重启生效）
-      /rtime status|cleanup|help|reload
+    # A single line on purpose: Bukkit never prints this automatically (the executor
+    # always returns true), so it only shows up in `/help rtime`. The full syntax
+    # lives in `messages.yml` (`command.syntax.*`) and is rendered by `/rtime help`.
+    usage: '/rtime [help] — 见 /rtime help'
     permission: realtime.command
 permissions:
   realtime.command:
-    description: Allows querying the current time and plugin info.
+    description: Allows running /rtime itself (current time, the clock overview, /rtime help). Reading or changing a clock also needs realtime.device.view or higher.
     default: true
   realtime.device.view:
     description: Allows listing devices, inspecting them and reading diagnostics and the cleanup queue.

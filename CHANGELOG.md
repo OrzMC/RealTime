@@ -4,7 +4,36 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
-_尚无条目。_
+### 修复
+
+- **命令提示不再把人带进死胡同**：漏参数时直接给出该动词的写法（`/rtime on` → `用法：/rtime on|off <钟名>`，
+  `/rtime place lobby` → `用法：/rtime place <钟名> <槽位> [x y z]`），而不是统一回一句"用法：/rtime help"。
+  `at` / `facing` 后面少给和给错分开说，`at a b c` 会报"坐标无效：a b c"（原来错报"要跟三个整数"）。
+- **帮助页补全**：`create` 行补上 `second` 与 `nodisplay`，`place` 行补上 `[x y z]`；
+  帮助页与"用法"提示现在渲染同一份语法（`messages.yml` 的 `command.syntax.*`），新增
+  `CommandHelpSurfaceTest` 防止再次漂移。
+- **拼错动词会给建议**：`/rtime creat` → "没有这台钟：creat" + 一行"如果是要执行命令：/rtime create <名字> …"
+  （直接给出完整写法，不是只给动词）。
+- **已移除的旧动词不能再当钟名**：`create info` / `list` / `device` / `demo` / `set` / `now` 现在会被拒绝
+  （以前能建，但建完没有 `/rtime <钟名>` 入口）。
+- **提示与权限对齐**：`/rtime <钟名>` 末尾的"操作"只列发送者能执行的命令，只读玩家看到的是"需要哪些权限"；
+  没有任何钟时不再对只读玩家说"执行 /rtime create"。
+- **提示回填真实钟名**：关机相关提示从 `/rtime off <名字>` 改成 `/rtime off lobby`。
+- `/rtime status` 去掉重复的第二个标题；`/rtime <钟名>` 不再重复报告槽位数量；命令输出统一用"槽位"表示
+  一个数字位，"讲台"只指方块。
+
+### 文档
+
+- `docs/usage.md`：新增「提示与补全」小节（写错时报什么、拼错动词怎么猜、提示按权限给）；命令表补上
+  `retry` 也需要 `realtime.device.retire`，并说明 `realtime.command`（Bukkit 命令门）与 `realtime.device.*`（具体动作）**两者都要满足**。
+- `plugin.yml`：`usage` 改成一行指针（多行文本只在 `/help rtime` 里出现且与帮助页漂移），
+  `realtime.command` 的描述不再声称它包含"plugin info"（`/rtime info` 早已移除）。
+
+### 安装与升级须知（Unreleased）
+
+- **没有行为变化**：所有命令的语法、权限与执行结果都不变，本条目只影响提示、帮助与 Tab 补全的文案。
+- `messages.yml` 新增的键都是可选键（缺失时回退内置默认），**老配置文件不需要迁移**；
+  `command.info.global-enabled` / `command.info.command-enabled` 不再必填（文件里留着也无害）。
 
 ## [0.9.0]
 

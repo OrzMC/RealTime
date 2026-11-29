@@ -48,9 +48,9 @@ class RealTimeCommandHandlerTest {
     }
 
     @Test
-    fun `a bare name prints one clock with its slots and next steps`() {
+    fun `a bare name prints one clock with its slots and the actions the sender may run`() {
         val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = true)))
-        val target = target(VIEW)
+        val target = target(VIEW, EDIT)
         val handler = handler(administration = administration)
 
         handler.execute(target, arrayOf("lobby"))
@@ -58,6 +58,21 @@ class RealTimeCommandHandlerTest {
         assertTrue(target.messages.any { it.contains("lobby") })
         assertTrue(target.messages.any { it.contains("槽 5") }, target.messages.toString())
         assertTrue(target.messages.any { it.contains("/rtime place lobby") }, target.messages.toString())
+        // No toggle/retire permission: those commands must not be advertised.
+        assertTrue(target.messages.none { it.contains("/rtime on lobby") }, target.messages.toString())
+        assertTrue(target.messages.none { it.contains("/rtime remove lobby") }, target.messages.toString())
+    }
+
+    @Test
+    fun `a view-only sender is told what the changes need instead of being handed commands`() {
+        val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = true)))
+        val target = target(VIEW)
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("lobby"))
+
+        assertTrue(target.messages.last().contains("只能查看"), target.messages.toString())
+        assertTrue(target.messages.none { it.contains("/rtime place lobby") }, target.messages.toString())
     }
 
     @Test
@@ -68,6 +83,39 @@ class RealTimeCommandHandlerTest {
         handler.execute(target, arrayOf("nope"))
 
         assertTrue(target.messages.single().contains("没有这台钟"))
+    }
+
+    @Test
+    fun `a mistyped verb gets a suggestion instead of a bare not-found line`() {
+        val target = target(VIEW)
+        val handler = handler(administration = RecordingDeviceAdministration(emptyList()))
+
+        handler.execute(target, arrayOf("creat"))
+
+        assertEquals(2, target.messages.size, target.messages.toString())
+        assertTrue(target.messages[0].contains("没有这台钟"))
+        assertTrue(target.messages[1].contains("/rtime create"), target.messages.toString())
+    }
+
+    @Test
+    fun `a missing argument reports the verb syntax instead of pointing at help`() {
+        val target = target(VIEW, TOGGLE)
+        val handler = handler(administration = RecordingDeviceAdministration(emptyList()))
+
+        handler.execute(target, arrayOf("on"))
+
+        assertTrue(target.messages.single().contains("/rtime on|off <钟名>"), target.messages.toString())
+    }
+
+    @Test
+    fun `a missing slot reports how place is spelled`() {
+        val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = false)))
+        val target = target(VIEW, EDIT)
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("place", "lobby"))
+
+        assertTrue(target.messages.single().contains("/rtime place <钟名> <槽位> [x y z]"), target.messages.toString())
     }
 
     @Test
