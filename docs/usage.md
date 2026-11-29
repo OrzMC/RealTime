@@ -90,7 +90,7 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 | `/rtime status` | `realtime.device.view` | 所有人 | 版本/时区/模块状态 + 输出诊断计数器 |
 | `/rtime cleanup [retry\|dismiss <任务ID>]` | `view`（retry / dismiss 要 `retire`） | OP | 拆钟后的清理队列（不带参数＝查看队列；**任务 ID 可以只写前几位**） |
 | `/rtime update [check\|download]` | `realtime.update` | OP | 检查新版本 / 下载到 `plugins/update/`（重启后生效） |
-| `/rtime help` | `realtime.command` | 所有人 | 一页帮助（每行都是该动词的完整写法） |
+| `/rtime help [动词]` | `realtime.command` | 所有人 | 一页帮助（只列你有权限的动词）；`help <动词>` 只看一条，附带注意事项 |
 | `/rtime reload` | `realtime.admin` | OP | 重载配置 |
 
 - `realtime.admin` 包含上面全部权限。`/rtime` 命令本身由 `realtime.command` 控制；读一台钟、看诊断、改钟分别是
@@ -111,6 +111,10 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
   钟名照常匹配，猜错了也不会执行任何东西。
 - **补全按权限给**：没权限的动词和子参数（`place` 的槽位、`cleanup retry` 的任务 ID、`update download`）都不会
   出现在 Tab 列表里；`/rtime <钟名>` 末尾的"操作"只列你能真正执行的命令，只读玩家看到的是"需要哪些权限"。
+- **帮助只看一条**：`/rtime help place` 给出该动词的完整写法 + 注意事项（先关机、坐标可写 `~`、手工摆位后没有展示方块…），
+  不用在 10 行里找；不认识的动词会直接说"没有这个动词"。整页帮助会按权限过滤，看不到自己用不了的命令。
+- **下一步能点**：未放置的槽位、`/rtime <钟名>` 末尾的操作行、清理队列条目、可用的新版本——这些行**点击后只会把命令
+  填进聊天栏**（不会替你执行），回车由你自己按，权限在真正执行时才检查。
 - **补全只给下一步**：`create` 里 `at` 后面的三个坐标没输完时只提示 `~`（和 `setblock` 一样，空格后能看到
   `~` 的灰色提示），`facing` 给了方向后才回到 `minute/second/manual/nodisplay/at`；已经写在行上的选项
   （含 `minute`/`second` 这对互斥项）不会重复给出。`place` 摆完槽位后同样提示 `~`；
@@ -163,6 +167,8 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 | `nodisplay` | 铺讲台，但不放比较器/红石线/灯 |
 | `at <x> <y> <z>` | 显式原点；每个轴都可以写 `~`/`~N` 相对位置。不给 `at` 时按上面的"默认原点规则"（准星方块的外侧空中格，没对着方块就是站着那格） |
 | `facing <朝向>` | 钟延伸的方向（默认你面朝的方向；`north` = 朝 −z，`east` = 朝 +x …） |
+
+钟名最长 24 个字符，不能含 `&`、`§`、`{`、`}` 或空格（它们会被当成颜色码/占位符，或让 Tab 补全失去意义）。
 
 选项顺序随意、互不冲突。钟名不能和命令关键字重名（`create`、`place` …），**也不能用已移除的旧动词**
 （`info`、`list`、`device`、`demo`、`set`、`now`）——那些词仍会被当成命令解释，用它们当名字建出来的钟将没有

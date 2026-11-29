@@ -1,6 +1,8 @@
 package cn.orzmc.realtime.paper.command
 
 import cn.orzmc.realtime.core.device.LayoutAxis
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.block.BlockFace
 import java.util.UUID
 
@@ -36,6 +38,14 @@ interface CommandTarget {
     fun hasPermission(permission: String): Boolean
 
     fun sendMessage(message: String)
+
+    /**
+     * Sends a rich message (click / hover). Defaults to the legacy text so senders
+     * that cannot render components — and tests — keep working unchanged.
+     */
+    fun sendMessage(message: Component) {
+        sendMessage(LegacyComponentSerializer.legacySection().serialize(message))
+    }
 
     /**
      * Runs [action] where this sender may be touched again.

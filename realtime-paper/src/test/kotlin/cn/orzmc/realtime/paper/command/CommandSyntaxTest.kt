@@ -136,7 +136,7 @@ class CommandSyntaxTest {
     @Test
     fun `simple verbs reject extra arguments`() {
         assertEquals("command.usage", (parse("status", "x") as CommandSyntax.Invocation.Invalid).key)
-        assertEquals("command.usage", (parse("help", "all") as CommandSyntax.Invocation.Invalid).key)
+        assertEquals("command.help.unknown", (parse("help", "all") as CommandSyntax.Invocation.Invalid).key)
         assertEquals("command.usage", (parse("reload", "now") as CommandSyntax.Invocation.Invalid).key)
         assertEquals("command.usage", (parse("on") as CommandSyntax.Invocation.Invalid).key)
     }
@@ -298,4 +298,38 @@ class CommandSyntaxTest {
         CommandSyntax.Axis.Absolute(y),
         CommandSyntax.Axis.Absolute(z),
     )
+
+    @Test
+    fun `help takes one verb and explains it`() {
+        assertEquals(CommandSyntax.Invocation.Help, parse("help"))
+        assertEquals(CommandSyntax.Invocation.HelpVerb("place"), parse("help", "place"))
+        assertEquals(CommandSyntax.Invocation.HelpVerb("off"), parse("help", "OFF"))
+        assertEquals(
+            "command.help.unknown",
+            (parse("help", "palce") as CommandSyntax.Invocation.Invalid).key,
+        )
+        assertEquals(
+            "command.usage",
+            (parse("help", "place", "extra") as CommandSyntax.Invocation.Invalid).key,
+        )
+        // A removed verb still points at its replacement instead of "unknown".
+        assertEquals(
+            CommandSyntax.Invocation.Removed("now", "/rtime"),
+            parse("help", "now"),
+        )
+    }
+
+    @Test
+    fun `clock names reject formatting codes placeholders and excess length`() {
+        listOf("a&cb", "a§bb", "a{b}", "a b", "0123456789012345678901234").forEach { name ->
+            val invalid = parse("create", name) as CommandSyntax.Invocation.Invalid
+            assertEquals("command.create.invalid-name", invalid.key, name)
+            assertEquals(name, invalid.placeholders["name"])
+        }
+        assertEquals(24, CommandSyntax.MAX_NAME_LENGTH)
+        assertEquals(
+            24,
+            (parse("create", "a".repeat(24)) as CommandSyntax.Invocation.Create).name.length,
+        )
+    }
 }

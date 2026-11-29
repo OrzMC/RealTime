@@ -205,7 +205,7 @@ class RealTimeConfigurationLoader {
                 "command.device.outputs" to "{prefix}&7槽位（{count}）：",
                 "command.device.output" to "{prefix}&8槽 {bit}：&f{x}, {y}, {z}",
                 "command.device.output-unplaced" to "{prefix}&8槽 {bit}：&7未放置（&f/rtime place {name} {bit}&7 立讲台）",
-                "command.device.hint" to "{prefix}&7操作：{actions}",
+                "command.device.hint" to "{prefix}&7操作：",
                 "command.device.hint-toggle" to "&f/rtime on {name}&7 · &f/rtime off {name}",
                 "command.device.hint-place" to "&f/rtime place {name} <槽位>",
                 "command.device.hint-remove" to "&f/rtime remove {name}",
@@ -226,6 +226,8 @@ class RealTimeConfigurationLoader {
                 "command.create.missing-coordinates" to "{prefix}&c&fat &7后面要跟三个整数：&f/rtime create clock at 100 64 0",
                 "command.create.invalid-coordinate" to "{prefix}&c坐标无效：&f{value}",
                 "command.create.missing-facing" to "{prefix}&c&ffacing &7后面要跟朝向：&fnorth、south、east、west",
+                "command.create.invalid-name" to
+                    "{prefix}&c名字太长或含有不允许的字符（&f& § {{ }}&c 或空格），最多 {max} 个字符。",
                 "command.create.invalid-facing" to "{prefix}&c朝向无效：&f{value} &7（可用：north、south、east、west）",
                 "command.create.placement-required" to "{prefix}&c建钟要在游戏里执行：站到目标位置再输入命令（控制台没有朝向和世界）。",
                 "command.create.limit" to "{prefix}&c钟的数量已达上限（{limit}），请先拆掉不用的。",
@@ -283,9 +285,22 @@ class RealTimeConfigurationLoader {
                     "{prefix}&f{usage} &7- 拆钟后的清理队列（不带参数＝查看队列，任务 ID 可只写前几位）",
                 "command.help.update" to "{prefix}&f{usage} &7- 检查新版本 / 下载到 plugins/update（重启生效）",
                 "command.help.reload" to "{prefix}&f{usage} &7- 重载配置",
+                "command.help.create-note" to
+                    "{prefix}&7默认原点：准星方块外侧的空中那格（没对着方块就是站着那格）；&fmanual &7建完是关机状态，" +
+                    "需要逐个 &fplace&7；&fnodisplay &7不放比较器/灯。",
+                "command.help.toggle-note" to
+                    "{prefix}&7关机只是取走讲台里的书：讲台留着，比较器读数归零；开机前所有槽位都要有位置。",
+                "command.help.place-note" to
+                    "{prefix}&7开着的钟会先自动关机；坐标可写 &f~&7/&f~N&7；手工摆位后这台钟不再有展示方块。",
+                "command.help.remove-note" to "{prefix}&7开着的钟会先自动关机；方块进清理队列，用 &f/rtime cleanup&7 查看。",
+                "command.help.status-note" to
+                    "{prefix}&7排查\"为什么不亮\"：先看 &f红石输出模块&7 是否为 true，再看 &f变化&7/&f写入失败&7。",
+                "command.help.cleanup-note" to
+                    "{prefix}&7不带参数=查看队列；任务 ID 可只写前几位；&fretry&7/&fdismiss&7 需要 &frealtime.device.retire&7。",
+                "command.help.update-note" to "{prefix}&7只下载到 &fplugins/update/&7，重启服务器后才生效。",
                 "command.help.footer" to
-                    "{prefix}&7名字、槽位号、清理任务 ID 都能 Tab 补全；&fmanual &7建一台自己摆位的钟，" +
-                    "&fnodisplay &7不放比较器/灯。",
+                    "{prefix}&7名字、槽位号、清理任务 ID 都能 Tab 补全；&f/rtime help <动词>&7 只看一条；" +
+                    "&fmanual &7建一台自己摆位的钟，&fnodisplay &7不放比较器/灯。",
                 "command.update.checking" to "{prefix}&7正在检查新版本…",
                 "command.update.downloading" to "{prefix}&7正在下载新版本…",
                 "command.update.idle" to "{prefix}&7更新：还没有检查过（&f/rtime update&7 立刻检查）",
@@ -300,6 +315,7 @@ class RealTimeConfigurationLoader {
                 "command.update.refused" to "{prefix}&c没有下载：&f{reason}",
                 "command.removed" to "{prefix}&e&f{verb}&e 这个写法已经移除，改用 &f{replacement}&e。",
                 "command.not-found" to "{prefix}&c没有这台钟：&f{name} &7（&f/rtime&7 看全部）",
+                "command.help.unknown" to "{prefix}&c没有这个动词：&f{verb} &7（&f/rtime help&7 看全部）",
                 "command.not-found-hint" to "{prefix}&7如果是要执行命令：&f{usage}",
                 "command.ambiguous" to "{prefix}&c有 {count} 台钟都叫 &f{name}&c，请先在 devices.yml 里改名。",
                 "command.retry" to "{prefix}&c操作太快，请 &f{seconds} &c秒后再试。",

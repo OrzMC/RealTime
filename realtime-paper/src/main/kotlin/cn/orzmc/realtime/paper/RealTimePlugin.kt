@@ -417,6 +417,10 @@ class RealTimePlugin :
             sender.sendMessage(message)
         }
 
+        override fun sendMessage(message: net.kyori.adventure.text.Component) {
+            sender.sendMessage(message)
+        }
+
         /**
          * Async answers (the updater) are moved back to a thread that may touch this
          * sender: the player's own region under Folia, the global region for the

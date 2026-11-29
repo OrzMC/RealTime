@@ -59,7 +59,7 @@ class RealTimeConfigurationLoaderTest {
         val configuration = RealTimeConfigurationLoader().load(temporaryDirectory.toFile())
 
         assertEquals("{prefix}&b钟（{count}）", configuration.messages["command.overview.header"])
-        assertEquals("{prefix}&7操作：{actions}", configuration.messages["command.device.hint"])
+        assertEquals("{prefix}&7操作：", configuration.messages["command.device.hint"])
     }
 
     @Test
