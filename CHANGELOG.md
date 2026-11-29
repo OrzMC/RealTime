@@ -4,6 +4,17 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 修复（开发脚本的跨平台兼容）
+
+- **`./scripts/verify.sh` 在 Windows 上不再误报 CRLF**：原来的门禁把回车符当作 `git grep` 的模式，Git for Windows
+  会先规范化它、结果匹配到**每一行**；而 MSYS 的 `grep` 又以文本模式打开文件、根本看不见 CR。两处都不可靠。
+  现在改用 `git ls-files --eol`（字节级、各平台一致，二进制不会误报），仍排除 `*.bat/*.cmd/*.ps1`。
+- **不再要求 `jq`**：`distribution-check.sh`（payload 预览与 `--remote` 的 Modrinth 校验）与三个 smoke 脚本
+  （从 PaperMC API 取最新 stable 构建）改用 `grep`/`sed` 与内建转义，Windows 与 macOS 都不用额外安装。
+- **不再依赖 `sha256sum`**：新增 `sha256_file`/`sha256_verify`，自动在 `sha256sum` / `shasum -a 256` /
+  `openssl dgst -sha256` 之间选择（macOS 默认只有后两者）。
+- **不再使用 `sed -i`**（GNU 与 BSD 的语法不同）：`test-release-scripts.sh` 改用临时文件替换。
+
 ### 新增（帮助与可点击）
 
 - **`/rtime help <动词>`**：一条命令只看一个动词——完整写法 + 该动词的注意事项（`place` 会自动关机、坐标可写 `~`、
@@ -83,6 +94,7 @@ All notable changes to RealTime are documented here. Release automation requires
   （旧的完整 UUID 写法继续有效）。
 - `messages.yml` 新增的键都是可选键（缺失时回退内置默认），**老配置文件不需要迁移**；
   `command.info.global-enabled` / `command.info.command-enabled` 不再必填（文件里留着也无害）。
+
 
 ## [0.9.0]
 

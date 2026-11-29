@@ -4,7 +4,7 @@
 # jar in on the next start (Paper's FileProviderSource.checkUpdate behaviour).
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source "$(dirname "$0")/_common.sh"
 PROJECT="${1:?Usage: smoke-update.sh <paper|folia>}"
 MC_VERSION="${MC_VERSION:-26.3}"
 RCON_PORT="${RCON_PORT:-25577}"
@@ -132,8 +132,7 @@ echo "Resolving latest stable $PROJECT $MC_VERSION build..."
 BUILDS="$(curl --fail --silent --show-error --connect-timeout 15 --max-time 30 \
   -H 'User-Agent: OrzMC-RealTime-CI/1.0 (https://github.com/OrzMC/RealTime)' \
   "https://fill.papermc.io/v3/projects/$PROJECT/versions/$MC_VERSION/builds")"
-DOWNLOAD_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads."server:default".url) // empty' <<< "$BUILDS")"
-SHA256_EXPECTED="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads."server:default".checksums.sha256) // empty' <<< "$BUILDS")"
+read -r DOWNLOAD_URL SHA256_EXPECTED < <(paper_stable_build "$BUILDS" || true)
 [[ -n "$DOWNLOAD_URL" && -n "$SHA256_EXPECTED" ]] || {
   echo "No stable $PROJECT $MC_VERSION build with SHA-256 metadata is available." >&2
   exit 1
@@ -141,7 +140,7 @@ SHA256_EXPECTED="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads.
 CACHE_DIR="${TMPDIR:-/tmp}/orzmc-realtime-smoke-cache"
 mkdir -p "$CACHE_DIR"
 CACHED_SERVER="$CACHE_DIR/$PROJECT-$MC_VERSION.jar"
-if [[ -f "$CACHED_SERVER" ]] && echo "$SHA256_EXPECTED  $CACHED_SERVER" | sha256sum --check --status -; then
+if [[ -f "$CACHED_SERVER" ]] && sha256_verify "$SHA256_EXPECTED" "$CACHED_SERVER" 2>/dev/null; then
   echo "Reusing the cached server artifact."
   cp "$CACHED_SERVER" "$WORK_DIR/server.jar"
 else
@@ -149,7 +148,7 @@ else
   curl --fail --location --silent --show-error --connect-timeout 15 --max-time 180 "$DOWNLOAD_URL" -o "$WORK_DIR/server.jar"
   cp "$WORK_DIR/server.jar" "$CACHED_SERVER"
 fi
-echo "$SHA256_EXPECTED  $WORK_DIR/server.jar" | sha256sum --check -
+sha256_verify "$SHA256_EXPECTED" "$WORK_DIR/server.jar"
 echo "Server artifact checksum verified."
 
 mkdir -p "$WORK_DIR/plugins/RealTime/modules" "$WORK_DIR/plugins/RealTime/data"
@@ -168,7 +167,7 @@ view-distance=2
 simulation-distance=2
 PROPERTIES
 
-JAR_SHA="$(sha256sum "$PLUGIN_JAR" | cut -d' ' -f1)"
+JAR_SHA="$(sha256_file "$PLUGIN_JAR")"
 
 # --- 1) download a newer build into the update folder -------------------------
 start_fixture "$NEW_VERSION" false
@@ -179,7 +178,7 @@ DOWNLOAD_OUTPUT="$(rcon rtime update download 2>&1 || true)"
 echo "update download answered: $DOWNLOAD_OUTPUT"
 PENDING="$WORK_DIR/plugins/update/RealTime-${NEW_VERSION}.jar"
 wait_for_file "$PENDING" || fail "the updater did not write $PENDING"
-PENDING_SHA="$(sha256sum "$PENDING" | cut -d' ' -f1)"
+PENDING_SHA="$(sha256_file "$PENDING")"
 [[ "$PENDING_SHA" == "$JAR_SHA" ]] || fail "downloaded jar checksum $PENDING_SHA does not match $JAR_SHA"
 grep -q "saved as update/RealTime-${NEW_VERSION}.jar" "$WORK_DIR/server.log" \
   || fail "the updater did not log the verified download"

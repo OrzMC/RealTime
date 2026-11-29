@@ -29,6 +29,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR23 | Command ergonomics: `remove` disables first, `~` relative coordinates, short cleanup job references | In progress — [PR23 contract](PR23-command-ergonomics.md) | PR22 |
 | PR24 | Live feedback: display blocks follow the layout no more, the anchor is the air block you aim into, `place` disables first, `~` completion, drop the `command.yml` switch | In progress — [PR24 contract](PR24-live-feedback.md) | PR23 |
 | PR25 | `/rtime help <verb>`, permission-filtered help page, clickable next-step lines (`suggest_command`), clock-name validation | In progress — [PR25 contract](PR25-help-and-clickable.md) | PR24 |
+| PR26 | Portable dev scripts: CRLF gate, jq-free JSON, SHA-256 and in-place edit fallbacks for Windows/macOS/Linux | In progress — [PR26 contract](PR26-script-portability.md) | — |
 
 ## Milestones
 

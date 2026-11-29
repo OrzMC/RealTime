@@ -4,7 +4,16 @@
 
 - JDK 25.
 - Git.
+- bash — Linux, macOS, or **Git Bash on Windows**; the scripts are shared by all three.
 - Network access to Maven Central, PaperMC Maven, and services.gradle.org for the first Wrapper distribution download.
+
+The scripts keep the platform differences in `scripts/_common.sh` instead of assuming GNU coreutils:
+
+- **SHA-256**: `sha256sum` (Linux), `shasum -a 256` (macOS), `openssl dgst -sha256` — whichever exists.
+- **JSON**: no `jq` needed. The PaperMC build list and the Modrinth tag lists are read with `grep`/`sed`,
+  and the Modrinth payload preview is printed by the script itself.
+- **In-place edits**: no `sed -i` (GNU and BSD disagree on it); a temp file is used instead.
+- `curl` is only needed for `--remote` checks and the smoke scripts; Docker only for the smoke scripts.
 
 ## Bootstrap
 

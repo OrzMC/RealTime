@@ -2,6 +2,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# GNU sed edits in place with `-i`; BSD/macOS needs `-i ''`. Write a temp file instead.
+replace_in_place() {
+  local expression="$1" file="$2" temp
+  temp="$(mktemp)"
+  sed "$expression" "$file" >"$temp"
+  cat "$temp" >"$file"
+  rm -f "$temp"
+}
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 CHANGELOG_PATH="$TEMP_DIR/CHANGELOG.md"
@@ -91,8 +100,8 @@ expect_failure_output() {
 expect_failure_output "folia-supported" bash "$FIXTURE/scripts/distribution-check.sh"
 
 # ...and the Modrinth loader list must name both loaders.
-sed -i 's/loaders: \["paper", "folia"\]/loaders: ["paper"]/' "$FIXTURE/.github/workflows/release.yml"
-sed -i 's/^folia-supported: false/folia-supported: true/' "$FIXTURE/realtime-paper/src/main/resources/plugin.yml"
+replace_in_place 's|loaders: ["paper", "folia"]|loaders: ["paper"]|' "$FIXTURE/.github/workflows/release.yml"
+replace_in_place 's/^folia-supported: false/folia-supported: true/' "$FIXTURE/realtime-paper/src/main/resources/plugin.yml"
 expect_failure_output "paper and folia" bash "$FIXTURE/scripts/distribution-check.sh"
 
 echo "Distribution check tests passed."

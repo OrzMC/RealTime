@@ -88,25 +88,27 @@ if [[ -z "$VERSION" ]]; then
 fi
 PREVIEW_VERSION="$VERSION"
 CHANGELOG_PREVIEW="$(bash "$ROOT_DIR/scripts/extract-release-notes.sh" 0.4.0 2>/dev/null | head -n 20 || echo '(no changelog section found)')"
-jq -cn \
-  --arg name "RealTime $PREVIEW_VERSION" \
-  --arg version "$PREVIEW_VERSION" \
-  --arg changelog "$CHANGELOG_PREVIEW" \
-  --arg type "$(case "$PREVIEW_VERSION" in *-*) echo beta ;; *) echo release ;; esac)" \
-  --arg game "$API_VERSION" \
-  '{
-    name: $name,
-    version_number: $version,
-    game_versions: [$game],
-    loaders: ["paper", "folia"],
-    version_type: $type,
-    featured: false,
-    status: "listed",
-    file_parts: ["plugin"],
-    primary_file: "plugin",
-    dependencies: [],
-    changelog_bytes: ($changelog | length)
-  }'
+# No jq: escape the strings by hand (see _common.sh) so this script also runs on
+# Windows Git Bash and on macOS without extra packages.
+NAME_JSON="$(json_escape "RealTime $PREVIEW_VERSION")"
+VERSION_JSON="$(json_escape "$PREVIEW_VERSION")"
+CHANGELOG_JSON="$(json_escape "$CHANGELOG_PREVIEW")"
+case "$PREVIEW_VERSION" in *-*) TYPE_JSON="beta" ;; *) TYPE_JSON="release" ;; esac
+cat <<JSON
+{
+  "name": "$NAME_JSON",
+  "version_number": "$VERSION_JSON",
+  "game_versions": ["$API_VERSION"],
+  "loaders": ["paper", "folia"],
+  "version_type": "$TYPE_JSON",
+  "featured": false,
+  "status": "listed",
+  "file_parts": ["plugin"],
+  "primary_file": "plugin",
+  "dependencies": [],
+  "changelog_bytes": ${#CHANGELOG_PREVIEW}
+}
+JSON
 
 echo
 echo "== Hangar target =="
@@ -122,7 +124,7 @@ if [[ "$REMOTE" -eq 1 ]]; then
   game_versions="$(curl -fsS --max-time 20 -A "$ua" https://api.modrinth.com/v2/tag/game_version || true)"
   if [[ -z "$game_versions" ]]; then
     fail "could not fetch the Modrinth game version list"
-  elif jq -e --arg v "$API_VERSION" 'any(.[]; .version == $v)' <<<"$game_versions" >/dev/null; then
+  elif json_has "$game_versions" version "$API_VERSION"; then
     pass "Modrinth knows game version $API_VERSION"
   else
     fail "Modrinth does not list game version $API_VERSION"
@@ -133,7 +135,7 @@ if [[ "$REMOTE" -eq 1 ]]; then
     fail "could not fetch the Modrinth loader list"
   else
     for loader in paper folia; do
-      if jq -e --arg l "$loader" 'any(.[]; .name == $l)' <<<"$loaders" >/dev/null; then
+      if json_has "$loaders" name "$loader"; then
         pass "Modrinth knows loader $loader"
       else
         fail "Modrinth does not list loader $loader"
