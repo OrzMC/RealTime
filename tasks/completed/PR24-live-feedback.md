@@ -1,6 +1,6 @@
 # PR24 — 线上反馈修复：展示方块不再原地复活、原点落在空中、`place` 自动关机、`~` 补全、去掉 `command.yml` 开关
 
-> 状态：CI verified（[PR #93](https://github.com/OrzMC/RealTime/pull/93)，待人工审查）｜创建：2026-11-29 ｜依赖：PR23
+> 状态：merged（[PR #93](https://github.com/OrzMC/RealTime/pull/93) → `41e65f2`）｜创建：2026-11-29 ｜依赖：PR23
 >
 > 来源：2026-11 线上玩家反馈（聊天截图）。下面「背景」逐条核对了代码，标出真问题与不是问题。
 
@@ -74,7 +74,7 @@
 | `./gradlew clean check spotlessCheck build` | BUILD SUCCESSFUL；268 个单测全绿（core 58 / paper 210） | 2026-11-29 |
 | PR CI（[#93](https://github.com/OrzMC/RealTime/pull/93)） | `verify`、`validate` pass；Paper + Folia 的 `smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke` 全部 pass | 2026-11-29 |
 | 真机/冒烟 | 待 CI 的 `smoke`/`cleanup-smoke`（Paper + Folia） | — |
-| 合并提交 | — | — |
+| 合并提交 | `41e65f2`（squash，PR #93） | 2026-11-29 |
 
 ## 后续
 

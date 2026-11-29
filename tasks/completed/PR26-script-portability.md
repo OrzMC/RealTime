@@ -1,6 +1,6 @@
 # PR26 — 开发脚本跨平台：CRLF 门禁、去 jq、SHA-256 与原地编辑的回退
 
-> 状态：CI verified（[PR #95](https://github.com/OrzMC/RealTime/pull/95)，待人工审查）｜创建：2026-11-29 ｜依赖：无
+> 状态：merged（[PR #95](https://github.com/OrzMC/RealTime/pull/95) → `bec8d37`）｜创建：2026-11-29 ｜依赖：无
 
 ## 目标
 
