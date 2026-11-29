@@ -59,13 +59,14 @@ class RealTimeConfigurationLoader {
         }
 
         val messagesYaml = loadYaml(File(dataFolder, MESSAGES_CONFIG), MESSAGES_CONFIG)
-        val messages =
+        val configured =
             REQUIRED_MESSAGES.associateWith { key ->
                 requiredString(messagesYaml, key, MESSAGES_CONFIG)
             } +
                 OPTIONAL_MESSAGES.mapValues { (key, fallback) ->
                     if (messagesYaml.contains(key)) requiredString(messagesYaml, key, MESSAGES_CONFIG) else fallback
                 }
+        val (messages, migratedMessages) = migrateMessageShapes(configured)
 
         return RealTimeConfiguration(
             generalEnabled = generalEnabled,
@@ -74,7 +75,43 @@ class RealTimeConfigurationLoader {
             debugLogging = debugLogging,
             commandFormat = commandFormat,
             messages = messages,
+            migratedMessages = migratedMessages,
         )
+    }
+
+    /**
+     * Replaces templates whose *shape* no longer matches the code with the built-in
+     * default.
+     *
+     * Message files are never overwritten (an operator may have customised them), so an
+     * install upgraded from 0.9.0 would otherwise keep templates the new code cannot
+     * fill: a `command.usage` without `{usage}`, help lines without `{usage}`, or a
+     * `command.device.hint` that still contains `{name}`/`{actions}`. Only those keys
+     * are replaced — a customised template that already has the right placeholders is
+     * kept as it is.
+     */
+    private fun migrateMessageShapes(messages: Map<String, String>): Pair<Map<String, String>, List<String>> {
+        val migrated = mutableListOf<String>()
+        val result = messages.toMutableMap()
+
+        fun replaceWhen(
+            key: String,
+            needsReplacing: (String) -> Boolean,
+        ) {
+            val current = result[key] ?: return
+            val fallback = OPTIONAL_MESSAGES[key] ?: return
+            if (!needsReplacing(current)) return
+            result[key] = fallback
+            migrated += key
+        }
+
+        REQUIRED_PLACEHOLDERS.forEach { (key, placeholder) ->
+            replaceWhen(key) { !it.contains(placeholder) }
+        }
+        OBSOLETE_PLACEHOLDERS.forEach { (key, placeholders) ->
+            replaceWhen(key) { template -> placeholders.any { template.contains(it) } }
+        }
+        return result to migrated.sorted()
     }
 
     private fun migrateRootConfig(
@@ -174,12 +211,12 @@ class RealTimeConfigurationLoader {
                 "command.reload.failure",
                 "command.no-permission",
                 "command.disabled",
-                "command.usage",
             )
 
         private val OPTIONAL_MESSAGES =
             mapOf(
                 "command.info.redstone-enabled" to "{prefix}&7红石输出模块：&f{enabled}",
+                "command.usage" to "{prefix}&f用法：&e{usage}",
                 "command.syntax.time" to "/rtime",
                 "command.syntax.device" to "/rtime <钟名>",
                 "command.syntax.create" to
@@ -327,10 +364,44 @@ class RealTimeConfigurationLoader {
                 "command.error" to "{prefix}&c设备操作失败：&f{reason}",
             )
 
+        /**
+         * Templates that must interpolate [placeholder]; a file written before the
+         * placeholder existed is replaced by the default (see [migrateMessageShapes]).
+         */
+        val REQUIRED_PLACEHOLDERS: Map<String, String> =
+            mapOf(
+                "command.usage" to "{usage}",
+                "command.help.time" to "{usage}",
+                "command.help.device" to "{usage}",
+                "command.help.create" to "{usage}",
+                "command.help.toggle" to "{usage}",
+                "command.help.place" to "{usage}",
+                "command.help.remove" to "{usage}",
+                "command.help.status" to "{usage}",
+                "command.help.cleanup" to "{usage}",
+                "command.help.update" to "{usage}",
+                "command.help.reload" to "{usage}",
+            )
+
+        /**
+         * Templates that still carry a placeholder the code stopped filling (0.9.0
+         * wrote `{name}` into the hint line and `<名字>` into the disable hints).
+         */
+        val OBSOLETE_PLACEHOLDERS: Map<String, List<String>> =
+            mapOf(
+                "command.device.hint" to listOf("{name}", "{actions}"),
+                "command.toggle.incomplete" to listOf("<名字>"),
+                "command.place.must-disable" to listOf("<名字>"),
+                "command.remove.must-disable" to listOf("<名字>"),
+            )
+
         /** Message keys every install must define (they have no fallback). */
         val REQUIRED_MESSAGE_KEYS: List<String> = REQUIRED_MESSAGES
 
         /** Message keys that fall back to the built-in defaults when absent. */
         val OPTIONAL_MESSAGE_KEYS: Set<String> = OPTIONAL_MESSAGES.keys
+
+        /** The built-in defaults themselves (also what a shape migration falls back to). */
+        val OPTIONAL_MESSAGE_DEFAULTS: Map<String, String> = OPTIONAL_MESSAGES
     }
 }

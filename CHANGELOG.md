@@ -4,7 +4,13 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
-_尚无条目。_
+### 修复
+
+- **从 0.9.0 升级不再需要手动换 `messages.yml`**：加载器会把"形状已经不匹配"的键替换成内置默认——
+  `command.usage` 与 `command.help.*` 缺 `{usage}`、`command.device.hint` 仍带 `{name}`/`{actions}`、
+  `command.toggle.incomplete` / `command.place.must-disable` / `command.remove.must-disable` 仍写 `<名字>`。
+  形状正确（包括自定义文案）的键原样保留，启动日志会列出被迁移的键。
+  这修掉"只换 jar"升级后 `/rtime <钟名>` 操作行重复且半空、缺参提示还是旧 `/rtime help`、帮助页仍是旧语法的问题。
 
 ## [0.10.0]
 
