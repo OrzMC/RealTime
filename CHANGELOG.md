@@ -4,7 +4,7 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
-### 修复
+### 修复（提示与帮助）
 
 - **命令提示不再把人带进死胡同**：漏参数时直接给出该动词的写法（`/rtime on` → `用法：/rtime on|off <钟名>`，
   `/rtime place lobby` → `用法：/rtime place <钟名> <槽位> [x y z]`），而不是统一回一句"用法：/rtime help"。
@@ -22,16 +22,27 @@ All notable changes to RealTime are documented here. Release automation requires
 - `/rtime status` 去掉重复的第二个标题；`/rtime <钟名>` 不再重复报告槽位数量；命令输出统一用"槽位"表示
   一个数字位，"讲台"只指方块。
 
+### 修复（Tab 补全）
+
+- **`create` 的选项推进不再卡住**：`facing` 给了方向后继续补 `minute/second/manual/nodisplay/at`（以前永远只给四个
+  朝向，还会诱导出重复参数）；`at` 后面三个坐标输完就回到选项（以前一直静默）；已经写在行上的选项不重复给出，
+  `minute`/`second` 互斥。
+- **`place` 优先补还没放好的槽位**，全部就位后才给出全部槽位（用于挪位置）。
+- **子参数补全按权限过滤**：没有 `realtime.device.edit` 不会补 `place` 的槽位，没有 `realtime.device.retire` 不会补
+  清理任务 ID，没有 `realtime.update` 不会补 `check`/`download`。
+- 新增 `CommandCompletionTest`（此前补全没有任何测试）。
+
 ### 文档
 
-- `docs/usage.md`：新增「提示与补全」小节（写错时报什么、拼错动词怎么猜、提示按权限给）；命令表补上
-  `retry` 也需要 `realtime.device.retire`，并说明 `realtime.command`（Bukkit 命令门）与 `realtime.device.*`（具体动作）**两者都要满足**。
+- `docs/usage.md`：新增「提示与补全」小节（写错时报什么、拼错动词怎么猜、提示与补全按权限给什么）；
+  命令表补上 `retry` 也需要 `realtime.device.retire`，并说明 `realtime.command`（Bukkit 命令门）与
+  `realtime.device.*`（具体动作）**两者都要满足**。
 - `plugin.yml`：`usage` 改成一行指针（多行文本只在 `/help rtime` 里出现且与帮助页漂移），
   `realtime.command` 的描述不再声称它包含"plugin info"（`/rtime info` 早已移除）。
 
 ### 安装与升级须知（Unreleased）
 
-- **没有行为变化**：所有命令的语法、权限与执行结果都不变，本条目只影响提示、帮助与 Tab 补全的文案。
+- **没有命令行为变化**：所有命令的语法、权限与执行结果都不变；本条目只影响提示、帮助文案与 Tab 补全的候选列表。
 - `messages.yml` 新增的键都是可选键（缺失时回退内置默认），**老配置文件不需要迁移**；
   `command.info.global-enabled` / `command.info.command-enabled` 不再必填（文件里留着也无害）。
 

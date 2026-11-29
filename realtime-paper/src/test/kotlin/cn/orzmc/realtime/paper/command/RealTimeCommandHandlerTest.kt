@@ -356,7 +356,7 @@ class RealTimeCommandHandlerTest {
     @Test
     fun `completion offers verbs, clock names and slot numbers`() {
         val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = false)))
-        val target = target(VIEW, EDIT)
+        val target = target(VIEW, EDIT, TOGGLE)
         val handler = handler(administration = administration)
 
         assertTrue(handler.complete(target, arrayOf("")).contains("create"))

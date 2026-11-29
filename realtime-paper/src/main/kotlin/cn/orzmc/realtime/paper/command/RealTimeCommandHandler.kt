@@ -92,7 +92,18 @@ class RealTimeCommandHandler(
             deviceAdministration
                 ?.list()
                 .orEmpty()
-                .map { CompletionDevice(it.name, it.enabled, it.outputCount) }
+                .map { device ->
+                    CompletionDevice(
+                        name = device.name,
+                        enabled = device.enabled,
+                        slots = device.outputCount,
+                        placedSlots =
+                            device.outputs
+                                .filterNot { it.unplaced }
+                                .map { it.bitIndex }
+                                .toSet(),
+                    )
+                }
         val jobIds = cleanupAdministration?.list().orEmpty().map { it.id.toString() }
         return CommandCompletion.complete(args, devices, jobIds) { permission -> target.hasPermission(permission) }
     }
