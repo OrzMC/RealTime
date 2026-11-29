@@ -283,6 +283,135 @@ class RealTimeCommandHandlerTest {
     }
 
     @Test
+    fun `remove turns an enabled clock off first instead of refusing`() {
+        val device = clock("lobby", enabled = true)
+        val administration = RecordingDeviceAdministration(listOf(device))
+        val retirement = RecordingRetirement(DeviceCleanupJob.fromDevice(device, null))
+        val target = target(RETIRE)
+        val handler = handler(administration = administration, retirement = retirement)
+
+        handler.execute(target, arrayOf("remove", "lobby"))
+
+        assertEquals(listOf(false), administration.toggles)
+        assertEquals(1, retirement.retireCount)
+        assertTrue(target.messages.single().contains("已先关机"), target.messages.toString())
+    }
+
+    @Test
+    fun `remove of a disabled clock does not toggle anything`() {
+        val device = clock("lobby", enabled = false)
+        val administration = RecordingDeviceAdministration(listOf(device))
+        val retirement = RecordingRetirement(DeviceCleanupJob.fromDevice(device, null))
+        val target = target(RETIRE)
+        val handler = handler(administration = administration, retirement = retirement)
+
+        handler.execute(target, arrayOf("remove", "lobby"))
+
+        assertTrue(administration.toggles.isEmpty(), administration.toggles.toString())
+        assertTrue(target.messages.single().contains("已拆除"), target.messages.toString())
+    }
+
+    @Test
+    fun `create resolves tilde offsets against the sender position`() {
+        val administration = RecordingDeviceAdministration(emptyList())
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("create", "lobby", "at", "~", "~2", "~-1"))
+
+        val request = checkNotNull(administration.created)
+        // placement() aims at 100, 64, 5
+        assertEquals(listOf(100, 102, 104, 106, 108, 110), request.outputs.map { it.x })
+        assertEquals(listOf(66, 66, 66, 66, 66, 66), request.outputs.map { it.y })
+        assertEquals(listOf(4, 4, 4, 4, 4, 4), request.outputs.map { it.z })
+    }
+
+    @Test
+    fun `place resolves tilde offsets against the sender position`() {
+        val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = false)))
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("place", "lobby", "2", "~", "~-1", "~3"))
+
+        val moved = checkNotNull(administration.movedOutput)
+        assertEquals(2, moved.second)
+        assertEquals(Triple(100, 63, 8), moved.third)
+    }
+
+    @Test
+    fun `a console sender cannot use relative coordinates`() {
+        val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = false)))
+        val target = target(EDIT)
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("place", "lobby", "2", "~", "~", "~"))
+
+        assertTrue(target.messages.single().contains("相对坐标"), target.messages.toString())
+        assertNull(administration.movedOutput)
+    }
+
+    @Test
+    fun `cleanup accepts a short job id and reports what it acted on`() {
+        val device = clock("lobby", enabled = false)
+        val job = DeviceCleanupJob.fromDevice(device, null)
+        val cleanup = RecordingCleanup(listOf(job))
+        val target = target(VIEW, RETIRE)
+        val handler = handler(administration = RecordingDeviceAdministration(listOf(device)), cleanup = cleanup)
+
+        val short = job.id.toString().take(8)
+        handler.execute(target, arrayOf("cleanup", "dismiss", short))
+
+        assertEquals(1, cleanup.dismissCount)
+        assertTrue(target.messages.last().contains("已丢弃"), target.messages.toString())
+        assertTrue(target.messages.last().contains(short), target.messages.toString())
+    }
+
+    @Test
+    fun `cleanup lists short ids that can be typed back`() {
+        val device = clock("lobby", enabled = false)
+        val job = DeviceCleanupJob.fromDevice(device, null)
+        val cleanup = RecordingCleanup(listOf(job))
+        val target = target(VIEW, RETIRE)
+        val handler = handler(administration = RecordingDeviceAdministration(listOf(device)), cleanup = cleanup)
+
+        handler.execute(target, arrayOf("cleanup"))
+
+        val short = job.id.toString().take(8)
+        assertTrue(target.messages.last().contains(short), target.messages.toString())
+        assertTrue(target.messages.last().length < 100, target.messages.toString())
+        assertEquals(listOf(short), handler.complete(target, arrayOf("cleanup", "retry", "")))
+    }
+
+    @Test
+    fun `a shared short id is reported instead of guessing`() {
+        val device = clock("lobby", enabled = false)
+        val first = DeviceCleanupJob.fromDevice(device, null)
+        val sharedPrefix = first.id.toString().take(4)
+        val twin = first.copy(id = UUID.fromString(sharedPrefix + "1111-2222-3333-4444-444444444444"))
+        val cleanup = RecordingCleanup(listOf(first, twin))
+        val target = target(VIEW, RETIRE)
+        val handler = handler(administration = RecordingDeviceAdministration(listOf(device)), cleanup = cleanup)
+
+        handler.execute(target, arrayOf("cleanup", "dismiss", sharedPrefix))
+
+        assertTrue(target.messages.single().contains("多写几位"), target.messages.toString())
+        assertEquals(0, cleanup.dismissCount)
+    }
+
+    @Test
+    fun `an unknown cleanup reference says it was not found`() {
+        val device = clock("lobby", enabled = false)
+        val cleanup = RecordingCleanup(listOf(DeviceCleanupJob.fromDevice(device, null)))
+        val target = target(VIEW, RETIRE)
+        val handler = handler(administration = RecordingDeviceAdministration(listOf(device)), cleanup = cleanup)
+
+        handler.execute(target, arrayOf("cleanup", "retry", "deadbeef"))
+
+        assertTrue(target.messages.single().contains("没有这个清理任务"), target.messages.toString())
+    }
+
+    @Test
     fun `cleanup lists pending jobs and dismisses them by id`() {
         val device = clock("lobby", enabled = false)
         val job = DeviceCleanupJob.fromDevice(device, null)

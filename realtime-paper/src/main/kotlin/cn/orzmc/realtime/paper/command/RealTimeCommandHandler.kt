@@ -4,7 +4,9 @@ import cn.orzmc.realtime.core.device.DeviceDemo
 import cn.orzmc.realtime.core.device.DeviceLayout
 import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.paper.command.CommandSyntax.Axis
 import cn.orzmc.realtime.paper.command.CommandSyntax.CleanupAction
+import cn.orzmc.realtime.paper.command.CommandSyntax.CoordinateInput
 import cn.orzmc.realtime.paper.command.CommandSyntax.Coordinates
 import cn.orzmc.realtime.paper.command.CommandSyntax.CreateMode
 import cn.orzmc.realtime.paper.command.CommandSyntax.Invocation
@@ -104,7 +106,11 @@ class RealTimeCommandHandler(
                                 .toSet(),
                     )
                 }
-        val jobIds = cleanupAdministration?.list().orEmpty().map { it.id.toString() }
+        // Short references are what an operator can retype; a colliding prefix
+        // falls back to the full UUID so completion never offers an ambiguous one.
+        val jobs = cleanupAdministration?.list().orEmpty()
+        val byShort = jobs.groupBy { shortId(it.id) }
+        val jobIds = jobs.map { job -> if (byShort.getValue(shortId(job.id)).size == 1) shortId(job.id) else job.id.toString() }
         return CommandCompletion.complete(args, devices, jobIds) { permission -> target.hasPermission(permission) }
     }
 
@@ -251,7 +257,9 @@ class RealTimeCommandHandler(
             target.sendMessage(state.messages.render("command.create.placement-required"))
             return
         }
-        val origin: Coordinates = spec.at ?: Coordinates(placement.x, placement.y, placement.z)
+        val origin: Coordinates =
+            spec.at?.let { input -> resolveCoordinates(target, state, input) ?: return }
+                ?: Coordinates(placement.x, placement.y, placement.z)
         val worldName = placement.worldName
         val axis = spec.facing ?: placement?.axis ?: LayoutAxis.X_PLUS
         val outputs =
@@ -356,7 +364,7 @@ class RealTimeCommandHandler(
         val administration = deviceAdministration ?: return sendUnavailable(target, state)
         val device = resolve(target, state, administration, invocation.name) ?: return
         val coordinates =
-            invocation.coordinates
+            invocation.coordinates?.let { input -> resolveCoordinates(target, state, input) ?: return }
                 ?: run {
                     val placement = target.placement
                     if (placement == null) {
@@ -419,12 +427,26 @@ class RealTimeCommandHandler(
         val administration = deviceAdministration ?: return sendUnavailable(target, state)
         val retirement = deviceRetirement ?: return sendUnavailable(target, state)
         val device = resolve(target, state, administration, invocation.name) ?: return
+        // `retire` refuses an enabled clock; turning it off first is the same two
+        // steps an operator would run, minus the second error. Disabling never fails
+        // on an incomplete clock, and the retirement itself still re-checks.
+        val wasEnabled = device.enabled
+        if (wasEnabled) {
+            runCatching { administration.setEnabled(device.id, false) }.onFailure { exception ->
+                sendFailure(target, state, exception)
+                return
+            }
+            logger?.info(
+                "RealTime clock '${device.name}' (${device.id}) disabled automatically before retirement " +
+                    "by ${target.actorName}",
+            )
+        }
         runCatching { retirement.retire(device.id) }.fold(
             onSuccess = { job ->
                 target.sendMessage(
                     state.messages.render(
-                        "command.remove.success",
-                        mapOf("name" to device.name, "job" to job.id.toString()),
+                        if (wasEnabled) "command.remove.success-auto" else "command.remove.success",
+                        mapOf("name" to device.name, "job" to shortId(job.id)),
                     ),
                 )
             },
@@ -637,7 +659,7 @@ class RealTimeCommandHandler(
                             "command.cleanup.item",
                             mapOf(
                                 "name" to job.deviceName,
-                                "id" to job.id.toString(),
+                                "id" to shortId(job.id),
                                 "world" to job.worldName,
                                 "pending" to
                                     (
@@ -656,18 +678,20 @@ class RealTimeCommandHandler(
             }
             is CleanupAction.Retry -> {
                 if (!target.hasPermission(RETIRE_PERMISSION)) return sendNoPermission(target, state)
-                runCatching { administration.retry(action.id) }.fold(
+                val id = resolveCleanupJob(target, state, administration, action.reference) ?: return
+                runCatching { administration.retry(id) }.fold(
                     onSuccess = { job ->
                         target.sendMessage(
-                            state.messages.render("command.cleanup.retry-success", mapOf("id" to job.id.toString())),
+                            state.messages.render("command.cleanup.retry-success", mapOf("id" to shortId(job.id))),
                         )
                     },
-                    onFailure = { exception -> sendCleanupFailure(target, state, action.id, exception) },
+                    onFailure = { exception -> sendCleanupFailure(target, state, action.reference, exception) },
                 )
             }
             is CleanupAction.Dismiss -> {
                 if (!target.hasPermission(RETIRE_PERMISSION)) return sendNoPermission(target, state)
-                runCatching { administration.dismiss(action.id) }.fold(
+                val id = resolveCleanupJob(target, state, administration, action.reference) ?: return
+                runCatching { administration.dismiss(id) }.fold(
                     onSuccess = { job ->
                         logger?.info(
                             "RealTime cleanup job ${job.id} of clock '${job.deviceName}' dismissed by " +
@@ -679,7 +703,7 @@ class RealTimeCommandHandler(
                         target.sendMessage(
                             state.messages.render(
                                 "command.cleanup.dismiss-success",
-                                mapOf("id" to job.id.toString(), "name" to job.deviceName),
+                                mapOf("id" to shortId(job.id), "name" to job.deviceName),
                             ),
                         )
                     },
@@ -688,11 +712,11 @@ class RealTimeCommandHandler(
                             target.sendMessage(
                                 state.messages.render(
                                     "command.cleanup.dismiss-has-pending",
-                                    mapOf("id" to action.id.toString()),
+                                    mapOf("id" to action.reference),
                                 ),
                             )
                         } else {
-                            sendCleanupFailure(target, state, action.id, exception)
+                            sendCleanupFailure(target, state, action.reference, exception)
                         }
                     },
                 )
@@ -703,7 +727,7 @@ class RealTimeCommandHandler(
     private fun sendCleanupFailure(
         target: CommandTarget,
         state: RuntimeState,
-        id: UUID,
+        reference: String,
         exception: Throwable,
     ) {
         val key =
@@ -715,7 +739,7 @@ class RealTimeCommandHandler(
         target.sendMessage(
             state.messages.render(
                 key,
-                mapOf("id" to id.toString(), "reason" to (exception.message ?: "unknown error")),
+                mapOf("id" to reference, "reason" to (exception.message ?: "unknown error")),
             ),
         )
     }
@@ -748,6 +772,77 @@ class RealTimeCommandHandler(
             },
         )
     }
+
+    /**
+     * Resolves `~` offsets against the same anchor the player-only forms already use
+     * (the aimed block, or the block under the sender). Absolute input never needs
+     * the sender, which is why the parser can stay pure.
+     */
+    private fun resolveCoordinates(
+        target: CommandTarget,
+        state: RuntimeState,
+        input: CoordinateInput,
+    ): Coordinates? {
+        val anchor = target.placement
+        if (input.needsSender && anchor == null) {
+            target.sendMessage(state.messages.render("command.coordinates.relative-requires-player"))
+            return null
+        }
+
+        fun resolve(
+            axis: Axis,
+            base: Int,
+        ): Int =
+            when (axis) {
+                is Axis.Absolute -> axis.value
+                is Axis.Relative -> base + axis.offset
+            }
+
+        return Coordinates(
+            x = resolve(input.x, anchor?.x ?: 0),
+            y = resolve(input.y, anchor?.y ?: 0),
+            z = resolve(input.z, anchor?.z ?: 0),
+        )
+    }
+
+    /**
+     * Finds the queued job a typed reference points at: a full UUID or a unique
+     * prefix of it, with or without dashes.
+     *
+     * Reports ambiguity instead of guessing, so a short prefix can never act on the
+     * wrong clock.
+     */
+    private fun resolveCleanupJob(
+        target: CommandTarget,
+        state: RuntimeState,
+        administration: DeviceCleanupAdministration,
+        reference: String,
+    ): UUID? {
+        val wanted = CommandSyntax.normalizeCleanupReference(reference)
+        val matches =
+            administration.list().filter { job ->
+                CommandSyntax.normalizeCleanupReference(job.id.toString()).startsWith(wanted)
+            }
+        return when (matches.size) {
+            1 -> matches.single().id
+            0 -> {
+                target.sendMessage(state.messages.render("command.cleanup.not-found", mapOf("id" to reference)))
+                null
+            }
+            else -> {
+                target.sendMessage(
+                    state.messages.render(
+                        "command.cleanup.ambiguous",
+                        mapOf("reference" to reference, "count" to matches.size.toString()),
+                    ),
+                )
+                null
+            }
+        }
+    }
+
+    /** How a job id is shown: eight hex digits, which the commands accept back. */
+    private fun shortId(id: UUID): String = id.toString().take(SHORT_ID_LENGTH)
 
     /** Renders a parse error, resolving the verb's syntax line for the generic usage error. */
     private fun renderInvalid(
@@ -916,6 +1011,9 @@ class RealTimeCommandHandler(
         const val RETIRE_PERMISSION = "realtime.device.retire"
         const val ADMIN_PERMISSION = "realtime.admin"
         const val UPDATE_PERMISSION = "realtime.update"
+
+        /** How much of a cleanup job id is shown (and accepted) as a short reference. */
+        const val SHORT_ID_LENGTH = 8
 
         private val HELP_LINES =
             listOf(

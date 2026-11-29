@@ -3,7 +3,6 @@ package cn.orzmc.realtime.paper.command
 import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.paper.command.CommandSyntax.CleanupAction
-import cn.orzmc.realtime.paper.command.CommandSyntax.Coordinates
 import cn.orzmc.realtime.paper.command.CommandSyntax.CreateMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -39,7 +38,7 @@ class CommandSyntaxTest {
 
         assertEquals(OutputResolution.MINUTE, create.spec.resolution)
         assertEquals(CreateMode.NO_DISPLAY, create.spec.mode)
-        assertEquals(Coordinates(10, 64, -3), create.spec.at)
+        assertEquals(absolute(10, 64, -3), create.spec.at)
         assertEquals(LayoutAxis.X_MINUS, create.spec.facing)
     }
 
@@ -50,7 +49,7 @@ class CommandSyntaxTest {
                 CommandSyntax.Invocation.Create
 
         assertEquals(CreateMode.MANUAL, create.spec.mode)
-        assertEquals(Coordinates(0, 70, 0), create.spec.at)
+        assertEquals(absolute(0, 70, 0), create.spec.at)
     }
 
     @Test
@@ -91,7 +90,7 @@ class CommandSyntaxTest {
             parse("place", "lobby", "3"),
         )
         assertEquals(
-            CommandSyntax.Invocation.Place("lobby", 3, Coordinates(1, 64, 2)),
+            CommandSyntax.Invocation.Place("lobby", 3, absolute(1, 64, 2)),
             parse("place", "lobby", "3", "1", "64", "2"),
         )
     }
@@ -121,11 +120,11 @@ class CommandSyntaxTest {
         )
         val id = UUID.randomUUID()
         assertEquals(
-            CommandSyntax.Invocation.Cleanup(CleanupAction.Retry(id)),
+            CommandSyntax.Invocation.Cleanup(CleanupAction.Retry(id.toString())),
             parse("cleanup", "retry", id.toString()),
         )
         assertEquals(
-            CommandSyntax.Invocation.Cleanup(CleanupAction.Dismiss(id)),
+            CommandSyntax.Invocation.Cleanup(CleanupAction.Dismiss(id.toString())),
             parse("cleanup", "dismiss", id.toString()),
         )
         assertEquals(
@@ -234,4 +233,69 @@ class CommandSyntaxTest {
         assertEquals(null, CommandSyntax.suggestVerbFor("lobby"))
         assertEquals(null, CommandSyntax.suggestVerbFor("on"))
     }
+
+    @Test
+    fun `cleanup accepts a short prefix but rejects something that is not hex`() {
+        assertEquals(
+            CommandSyntax.Invocation.Cleanup(CleanupAction.Retry("3f2a")),
+            parse("cleanup", "retry", "3f2a"),
+        )
+        assertEquals(
+            CommandSyntax.Invocation.Cleanup(CleanupAction.Dismiss("3F2A1C")),
+            parse("cleanup", "dismiss", "3F2A1C"),
+        )
+        listOf("3f2", "xyz1", "3f2a-", "").forEach { reference ->
+            assertEquals(
+                "command.cleanup.invalid-id",
+                (parse("cleanup", "retry", reference) as CommandSyntax.Invocation.Invalid).key,
+                "'$reference' must be rejected",
+            )
+        }
+        assertEquals(true, CommandSyntax.isCleanupReference("aaaaaaaa-1111-2222-3333-444444444444"))
+        assertEquals(4, CommandSyntax.CLEANUP_REFERENCE_MIN_LENGTH)
+    }
+
+    @Test
+    fun `coordinates accept absolute values and tilde offsets in the same triple`() {
+        val create = parse("create", "lobby", "at", "~", "~5", "-3") as CommandSyntax.Invocation.Create
+        assertEquals(
+            CommandSyntax.CoordinateInput(
+                CommandSyntax.Axis.Relative(0),
+                CommandSyntax.Axis.Relative(5),
+                CommandSyntax.Axis.Absolute(-3),
+            ),
+            create.spec.at,
+        )
+        assertEquals(true, create.spec.at!!.needsSender)
+
+        val place = parse("place", "lobby", "2", "~", "~-1", "64") as CommandSyntax.Invocation.Place
+        assertEquals(
+            CommandSyntax.CoordinateInput(
+                CommandSyntax.Axis.Relative(0),
+                CommandSyntax.Axis.Relative(-1),
+                CommandSyntax.Axis.Absolute(64),
+            ),
+            place.coordinates,
+        )
+
+        assertEquals(false, absolute(1, 2, 3).needsSender)
+        assertEquals(
+            "command.create.invalid-coordinate",
+            (parse("create", "lobby", "at", "~x", "2", "3") as CommandSyntax.Invocation.Invalid).key,
+        )
+        assertEquals(
+            "command.place.invalid-coordinates",
+            (parse("place", "lobby", "2", "~", "2", "~x") as CommandSyntax.Invocation.Invalid).key,
+        )
+    }
+
+    private fun absolute(
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = CommandSyntax.CoordinateInput(
+        CommandSyntax.Axis.Absolute(x),
+        CommandSyntax.Axis.Absolute(y),
+        CommandSyntax.Axis.Absolute(z),
+    )
 }

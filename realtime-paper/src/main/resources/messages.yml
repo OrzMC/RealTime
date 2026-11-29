@@ -70,6 +70,7 @@ command:
     incomplete: '{prefix}&c还有 {count} 个槽位没有位置：用 &f/rtime place {name} <槽位>&7 摆好，再 &f/rtime on {name}&7。'
   remove:
     success: '{prefix}&a{name} 已拆除，清理任务入队：&f{job}'
+    success-auto: '{prefix}&a{name} 原来是开着的，已先关机再拆除；清理任务入队：&f{job}'
     must-disable: '{prefix}&c先关机再拆：&f/rtime off {name}'
     not-found: '{prefix}&c没有这台钟：&f{name}'
   status:
@@ -86,8 +87,9 @@ command:
     retry-success: '{prefix}&a已重新排队：&f{id}'
     dismiss-success: '{prefix}&a已丢弃清理任务 &f{name} &7[{id}]&a，方块保持原样。'
     dismiss-has-pending: '{prefix}&c这个任务还有待处理项，等它跑完再丢弃：&f{id}'
-    invalid-id: '{prefix}&c清理任务 ID 格式无效：&f{id}'
-    not-found: '{prefix}&c没有这个清理任务：&f{id}'
+    invalid-id: '{prefix}&c清理任务 ID 格式无效：&f{id} &7（至少 4 位十六进制；可以只写前几位）'
+    not-found: '{prefix}&c没有这个清理任务：&f{id} &7（&f/rtime cleanup&7 看全部）'
+    ambiguous: '{prefix}&c有 {count} 个清理任务的 ID 以 &f{reference}&c 开头，多写几位再试。'
     error: '{prefix}&c清理任务操作失败：&f{reason}'
   update:
     checking: '{prefix}&7正在检查新版本…'
@@ -107,9 +109,9 @@ command:
     create: '{prefix}&f{usage} &7- 在你面前建一台钟（默认按秒、带展示方块、自动开机）'
     toggle: '{prefix}&f{usage} &7- 开机 / 关机（关机只是取走书，讲台留着）'
     place: '{prefix}&f{usage} &7- 把某个槽位摆到你看着的位置（讲台立刻立起来）'
-    remove: '{prefix}&f{usage} &7- 拆掉并清理方块（要先关机）'
+    remove: '{prefix}&f{usage} &7- 拆掉并清理方块（开着的钟会先自动关机）'
     status: '{prefix}&f{usage} &7- 运行状态与输出诊断（排查"为什么不亮"）'
-    cleanup: '{prefix}&f{usage} &7- 拆钟后的清理队列（不带参数＝查看队列）'
+    cleanup: '{prefix}&f{usage} &7- 拆钟后的清理队列（不带参数＝查看队列，任务 ID 可只写前几位）'
     update: '{prefix}&f{usage} &7- 检查新版本 / 下载到 plugins/update（重启生效）'
     reload: '{prefix}&f{usage} &7- 重载配置'
     footer: '{prefix}&7名字、槽位号、清理任务 ID 都能 Tab 补全；&fmanual &7建一台自己摆位的钟，&fnodisplay &7不放比较器/灯。'
@@ -121,6 +123,8 @@ command:
     success: '{prefix}&a配置重新加载成功。'
     failure: '{prefix}&c配置重新加载失败，旧配置继续生效：&f{reason}'
   retry: '{prefix}&c操作太快，请 &f{seconds} &c秒后再试。'
+  coordinates:
+    relative-requires-player: '{prefix}&c相对坐标（&f~&c）只有在游戏里执行才有意义：控制台没有位置。'
   warn:
     redstone-disabled: '{prefix}&e注意：红石输出模块未启用（plugins/RealTime/modules/redstone.yml → enabled: true），设备不会真的输出或放置方块。改完执行 /rtime reload。'
   unavailable: '{prefix}&c设备管理服务当前不可用。'

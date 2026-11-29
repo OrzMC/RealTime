@@ -26,6 +26,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR20 | Command surface v2: flat verbs, one command per clock, per-slot placement, tab completion and help | Complete — #70 (`5e91ab8`), #67 (`024c8c1`), #65 (`26f1cca`) | PR19 |
 | PR21 | Command feedback: one syntax source for help and usage errors, concrete missing-argument reports, spelling suggestions, permission-aware hints | In progress — [PR21 contract](PR21-command-feedback.md) | PR20 |
 | PR22 | Tab completion: fix option/coordinate progression, filter by permission, complete only unplaced slots, first `CommandCompletionTest` | In progress — [PR22 contract](PR22-command-completion.md) | PR21 |
+| PR23 | Command ergonomics: `remove` disables first, `~` relative coordinates, short cleanup job references | In progress — [PR23 contract](PR23-command-ergonomics.md) | PR22 |
 
 ## Milestones
 

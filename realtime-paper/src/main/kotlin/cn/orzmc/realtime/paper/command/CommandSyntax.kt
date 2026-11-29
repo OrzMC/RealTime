@@ -3,7 +3,6 @@ package cn.orzmc.realtime.paper.command
 import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.OutputResolution
 import java.util.Locale
-import java.util.UUID
 
 /**
  * The grammar of `/rtime`, kept free of Bukkit types so it can be exercised directly.
@@ -99,7 +98,7 @@ object CommandSyntax {
         data class Place(
             val name: String,
             val slot: Int?,
-            val coordinates: Coordinates?,
+            val coordinates: CoordinateInput?,
         ) : Invocation
 
         data class Remove(
@@ -146,6 +145,32 @@ object CommandSyntax {
         val z: Int,
     )
 
+    /**
+     * One axis of a position: an absolute block coordinate or an offset from the
+     * sender (`~`, `~5`, `~-3`) — the same spelling Minecraft commands use.
+     *
+     * Resolution needs the sender, so it happens in the handler; keeping it out of
+     * the parser is what lets `~` be tested without a server.
+     */
+    sealed interface Axis {
+        data class Absolute(
+            val value: Int,
+        ) : Axis
+
+        data class Relative(
+            val offset: Int,
+        ) : Axis
+    }
+
+    data class CoordinateInput(
+        val x: Axis,
+        val y: Axis,
+        val z: Axis,
+    ) {
+        val needsSender: Boolean
+            get() = x is Axis.Relative || y is Axis.Relative || z is Axis.Relative
+    }
+
     enum class CreateMode {
         /** Slots and display blocks are built and the device starts enabled. */
         DISPLAY,
@@ -160,8 +185,8 @@ object CommandSyntax {
     data class CreateSpec(
         val resolution: OutputResolution = DEFAULT_RESOLUTION,
         val mode: CreateMode = CreateMode.DISPLAY,
-        /** Explicit origin, for the console and for scripting. */
-        val at: Coordinates? = null,
+        /** Explicit origin; `~` offsets are resolved against the sender. */
+        val at: CoordinateInput? = null,
         /** Explicit growth direction; defaults to where the player looks. */
         val facing: LayoutAxis? = null,
     )
@@ -177,14 +202,40 @@ object CommandSyntax {
     sealed interface CleanupAction {
         data object List : CleanupAction
 
+        /**
+         * Retries or dismisses one queued job. [reference] is what the sender typed:
+         * a full job UUID or a unique prefix of it (at least [CLEANUP_REFERENCE_MIN_LENGTH]
+         * hex digits), so nobody has to copy 36 characters by hand.
+         */
         data class Retry(
-            val id: UUID,
+            val reference: String,
         ) : CleanupAction
 
         data class Dismiss(
-            val id: UUID,
+            val reference: String,
         ) : CleanupAction
     }
+
+    /** Shortest accepted cleanup-job prefix, in hex digits (dashes are ignored). */
+    const val CLEANUP_REFERENCE_MIN_LENGTH: Int = 4
+
+    private const val CLEANUP_REFERENCE_MAX_LENGTH: Int = 32
+
+    /** Strips the separators a UUID carries so prefixes can be matched consistently. */
+    fun normalizeCleanupReference(reference: String): String = reference.replace("-", "").lowercase(Locale.ROOT)
+
+    /**
+     * A reference is either a plain hex prefix (at least four digits) or a canonical
+     * UUID. Anything else is reported by name instead of silently matching nothing.
+     */
+    fun isCleanupReference(reference: String): Boolean {
+        if (UUID_PATTERN.matches(reference)) return true
+        return reference.length in CLEANUP_REFERENCE_MIN_LENGTH..CLEANUP_REFERENCE_MAX_LENGTH &&
+            reference.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+    }
+
+    private val UUID_PATTERN =
+        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
     fun parse(args: Array<out String>): Invocation {
         if (args.isEmpty()) return Invocation.Overview
@@ -227,7 +278,7 @@ object CommandSyntax {
         }
         var resolution: OutputResolution? = null
         var mode = CreateMode.DISPLAY
-        var at: Coordinates? = null
+        var at: CoordinateInput? = null
         var facing: LayoutAxis? = null
 
         var index = 1
@@ -301,15 +352,12 @@ object CommandSyntax {
         val coordinates =
             when (rest.size) {
                 2 -> null
-                5 -> {
-                    val x = rest[2].toIntOrNull()
-                    val y = rest[3].toIntOrNull()
-                    val z = rest[4].toIntOrNull()
-                    if (x == null || y == null || z == null) {
-                        return Invocation.Invalid("command.place.invalid-coordinates", mapOf("value" to rest.drop(2).joinToString(" ")))
-                    }
-                    Coordinates(x, y, z)
-                }
+                5 ->
+                    parseCoordinates(rest.drop(2))?.first
+                        ?: return Invocation.Invalid(
+                            "command.place.invalid-coordinates",
+                            mapOf("value" to rest.drop(2).joinToString(" ")),
+                        )
                 else -> return usage(PLACE)
             }
         return Invocation.Place(name, slot, coordinates)
@@ -331,26 +379,40 @@ object CommandSyntax {
         when (rest.firstOrNull()?.lowercase(Locale.ROOT)) {
             null -> Invocation.Cleanup(CleanupAction.List)
             "retry", "dismiss" -> {
-                val id =
-                    rest.getOrNull(1)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-                        ?: return Invocation.Invalid("command.cleanup.invalid-id", mapOf("id" to (rest.getOrNull(1) ?: "")))
+                val reference = rest.getOrNull(1)
+                if (reference == null || !isCleanupReference(reference)) {
+                    return Invocation.Invalid("command.cleanup.invalid-id", mapOf("id" to (reference ?: "")))
+                }
                 if (rest.size != 2) return usage(CLEANUP)
                 Invocation.Cleanup(
-                    if (rest[0].equals("retry", true)) CleanupAction.Retry(id) else CleanupAction.Dismiss(id),
+                    if (rest[0].equals("retry", true)) CleanupAction.Retry(reference) else CleanupAction.Dismiss(reference),
                 )
             }
             else -> usage(CLEANUP)
         }
 
     /**
-     * Reads exactly three integers starting at [tokens] and returns them with the
-     * number of tokens consumed, so a bare `at` can be told apart from a bad one.
+     * Reads exactly three axes starting at [tokens] and returns them with the number
+     * of tokens consumed, so a bare `at` can be told apart from a bad one.
+     *
+     * Each token is an integer or a `~` offset; a token that is neither makes the
+     * whole triple invalid (`null`).
      */
-    private fun parseCoordinates(tokens: List<String>): Pair<Coordinates, Int>? {
-        val x = tokens.getOrNull(0)?.toIntOrNull() ?: return null
-        val y = tokens.getOrNull(1)?.toIntOrNull() ?: return null
-        val z = tokens.getOrNull(2)?.toIntOrNull() ?: return null
-        return Coordinates(x, y, z) to 3
+    private fun parseCoordinates(tokens: List<String>): Pair<CoordinateInput, Int>? {
+        val x = parseAxis(tokens.getOrNull(0)) ?: return null
+        val y = parseAxis(tokens.getOrNull(1)) ?: return null
+        val z = parseAxis(tokens.getOrNull(2)) ?: return null
+        return CoordinateInput(x, y, z) to 3
+    }
+
+    private fun parseAxis(token: String?): Axis? {
+        if (token == null) return null
+        if (token == "~") return Axis.Relative(0)
+        if (token.startsWith("~")) {
+            val offset = token.drop(1).toIntOrNull() ?: return null
+            return Axis.Relative(offset)
+        }
+        return token.toIntOrNull()?.let { Axis.Absolute(it) }
     }
 
     private fun usage(verb: String): Invocation = Invocation.Invalid(USAGE_KEY, usageKey = SYNTAX_KEYS[verb])

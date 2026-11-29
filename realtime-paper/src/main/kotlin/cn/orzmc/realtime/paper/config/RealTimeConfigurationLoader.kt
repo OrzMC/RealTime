@@ -242,6 +242,8 @@ class RealTimeConfigurationLoader {
                 "command.toggle.incomplete" to
                     "{prefix}&c还有 {count} 个槽位没有位置：用 &f/rtime place {name} <槽位>&7 摆好，再 &f/rtime on {name}&7。",
                 "command.remove.success" to "{prefix}&a{name} 已拆除，清理任务入队：&f{job}",
+                "command.remove.success-auto" to
+                    "{prefix}&a{name} 原来是开着的，已先关机再拆除；清理任务入队：&f{job}",
                 "command.remove.must-disable" to "{prefix}&c先关机再拆：&f/rtime off {name}",
                 "command.remove.not-found" to "{prefix}&c没有这台钟：&f{name}",
                 "command.status.devices" to "{prefix}&7钟：&f{configured} 台（开着 {enabled} 台）· 槽位：&f{outputs}",
@@ -259,8 +261,11 @@ class RealTimeConfigurationLoader {
                 "command.cleanup.retry-success" to "{prefix}&a已重新排队：&f{id}",
                 "command.cleanup.dismiss-success" to "{prefix}&a已丢弃清理任务 &f{name} &7[{id}]&a，方块保持原样。",
                 "command.cleanup.dismiss-has-pending" to "{prefix}&c这个任务还有待处理项，等它跑完再丢弃：&f{id}",
-                "command.cleanup.invalid-id" to "{prefix}&c清理任务 ID 格式无效：&f{id}",
-                "command.cleanup.not-found" to "{prefix}&c没有这个清理任务：&f{id}",
+                "command.cleanup.invalid-id" to
+                    "{prefix}&c清理任务 ID 格式无效：&f{id} &7（至少 4 位十六进制；可以只写前几位）",
+                "command.cleanup.not-found" to "{prefix}&c没有这个清理任务：&f{id} &7（&f/rtime cleanup&7 看全部）",
+                "command.cleanup.ambiguous" to
+                    "{prefix}&c有 {count} 个清理任务的 ID 以 &f{reference}&c 开头，多写几位再试。",
                 "command.cleanup.error" to "{prefix}&c清理任务操作失败：&f{reason}",
                 "command.help.header" to "{prefix}&bRealTime 命令",
                 "command.help.time" to "{prefix}&f{usage} &7- 现在几点 + 所有钟",
@@ -268,9 +273,10 @@ class RealTimeConfigurationLoader {
                 "command.help.create" to "{prefix}&f{usage} &7- 在你面前建一台钟（默认按秒、带展示方块、自动开机）",
                 "command.help.toggle" to "{prefix}&f{usage} &7- 开机 / 关机（关机只是取走书，讲台留着）",
                 "command.help.place" to "{prefix}&f{usage} &7- 把某个槽位摆到你看着的位置（讲台立刻立起来）",
-                "command.help.remove" to "{prefix}&f{usage} &7- 拆掉并清理方块（要先关机）",
+                "command.help.remove" to "{prefix}&f{usage} &7- 拆掉并清理方块（开着的钟会先自动关机）",
                 "command.help.status" to "{prefix}&f{usage} &7- 运行状态与输出诊断（排查\"为什么不亮\"）",
-                "command.help.cleanup" to "{prefix}&f{usage} &7- 拆钟后的清理队列（不带参数＝查看队列）",
+                "command.help.cleanup" to
+                    "{prefix}&f{usage} &7- 拆钟后的清理队列（不带参数＝查看队列，任务 ID 可只写前几位）",
                 "command.help.update" to "{prefix}&f{usage} &7- 检查新版本 / 下载到 plugins/update（重启生效）",
                 "command.help.reload" to "{prefix}&f{usage} &7- 重载配置",
                 "command.help.footer" to
@@ -293,6 +299,8 @@ class RealTimeConfigurationLoader {
                 "command.not-found-hint" to "{prefix}&7如果是要执行命令：&f{usage}",
                 "command.ambiguous" to "{prefix}&c有 {count} 台钟都叫 &f{name}&c，请先在 devices.yml 里改名。",
                 "command.retry" to "{prefix}&c操作太快，请 &f{seconds} &c秒后再试。",
+                "command.coordinates.relative-requires-player" to
+                    "{prefix}&c相对坐标（&f~&c）只有在游戏里执行才有意义：控制台没有位置。",
                 "command.warn.redstone-disabled" to
                     "{prefix}&e注意：红石输出模块未启用（plugins/RealTime/modules/redstone.yml → enabled: true），设备不会真的输出或放置方块。改完执行 /rtime reload。",
                 "command.unavailable" to "{prefix}&c设备管理服务当前不可用。",

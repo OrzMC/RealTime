@@ -76,9 +76,9 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 | `/rtime create <名字> [选项…]` | `realtime.device.edit` | OP | 在你面前建一台钟（详见 §6） |
 | `/rtime on <钟名>` / `/rtime off <钟名>` | `realtime.device.toggle` | OP | 开机 / 关机 |
 | `/rtime place <钟名> <槽位> [x y z]` | `realtime.device.edit` | OP | 把一个槽位摆到你看着的位置，**讲台立刻立起来** |
-| `/rtime remove <钟名>` | `realtime.device.retire` | OP | 拆掉并清理方块（要先 `off`） |
+| `/rtime remove <钟名>` | `realtime.device.retire` | OP | 拆掉并清理方块（开着的钟会**先自动关机**） |
 | `/rtime status` | `realtime.device.view` | 所有人 | 版本/时区/模块状态 + 输出诊断计数器 |
-| `/rtime cleanup [retry\|dismiss <任务ID>]` | `view`（retry / dismiss 要 `retire`） | OP | 拆钟后的清理队列（不带参数＝查看队列） |
+| `/rtime cleanup [retry\|dismiss <任务ID>]` | `view`（retry / dismiss 要 `retire`） | OP | 拆钟后的清理队列（不带参数＝查看队列；**任务 ID 可以只写前几位**） |
 | `/rtime update [check\|download]` | `realtime.update` | OP | 检查新版本 / 下载到 `plugins/update/`（重启后生效） |
 | `/rtime help` | `realtime.command` | 所有人 | 一页帮助（每行都是该动词的完整写法） |
 | `/rtime reload` | `realtime.admin` | OP | 重载配置 |
@@ -88,6 +88,8 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 - 旧的 `/rtime info`、`/rtime list`、`/rtime device …`、`/rtime demo`、`/rtime set`、`/rtime now` **不再存在**，
   输入时会得到一行"已移除，改用 …"的提示。
 - 站得远、够不到目标方块时用显式坐标：`/rtime place clock 3 100 64 -20`。
+- 坐标可以写绝对数，也可以写 `~` 相对位置（和你平时用的 MC 命令一样）：`/rtime place clock 3 ~ ~1 ~`、
+  `/rtime create clock at ~ ~2 ~`。`~` 的基准是**准星所指的方块**，没对着方块时是**你脚下那格**（与不带坐标时的默认原点一致）。
 
 ### 3.1 提示与补全
 
@@ -125,11 +127,12 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 ```
 /rtime off lobby-clock     # 书取走 → 比较器读数归 0；讲台留在原地，位置不丢
 /rtime on lobby-clock      # 重新装书 → 立刻显示当前时间
-/rtime remove lobby-clock  # 先 off，再 remove：讲台进清理队列，跑完自动消失
+/rtime remove lobby-clock  # 开着的钟会先自动关机；讲台进清理队列，跑完自动消失
 ```
 
 关机**保留讲台**（只把书取走），所以你能随时看到钟的布局；`remove` 才会真正拆掉它们。
-`remove` 前必须 `off`，避免拆到一半还在写。
+开着钟直接 `remove` 也行：插件会先关一次机（取书、输出归零）再拆除，和你手动 `off` → `remove` 的顺序一样，
+只是少一条报错。想先确认布局再拆，就自己先 `off` 看一眼。
 
 ## 6. `/rtime create` 的选项
 
@@ -142,7 +145,7 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 | `second` / `minute` | 精度，**默认 `second`**（6 个讲台 / 4 个讲台） |
 | `manual` | **不铺任何讲台**，所有槽位处于"未放置"，建完是禁用状态；用 `place` 一个一个摆 |
 | `nodisplay` | 铺讲台，但不放比较器/红石线/灯 |
-| `at <x> <y> <z>` | 显式原点（默认用你准星所指的方块，没有目标就用脚下那格） |
+| `at <x> <y> <z>` | 显式原点（默认用你准星所指的方块，没有目标就用脚下那格）；每个轴都可以写 `~`/`~N` 相对位置 |
 | `facing <朝向>` | 钟延伸的方向（默认你面朝的方向；`north` = 朝 −z，`east` = 朝 +x …） |
 
 选项顺序随意、互不冲突。钟名不能和命令关键字重名（`create`、`place` …），**也不能用已移除的旧动词**
@@ -158,6 +161,7 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 /rtime machine                    # 每个槽位显示「未放置（/rtime place machine <槽位> 立讲台）」
 /rtime place machine 0            # 对准第一个数字要放的位置执行 → 讲台立刻出现
 /rtime place machine 1            # 依次摆，坐标完全由你定；旧位置的讲台会被清掉
+/rtime place machine 2 ~ ~1 ~    # 也可以相对你看着的方块摆（~ 和 ~N 都支持）
 ...
 /rtime machine                    # 检查：6 个槽位都有坐标了
 /rtime on machine                 # 全部就位后才能开机
