@@ -38,9 +38,9 @@
 
 | 平台 | 字段 | 结果 |
 |---|---|---|
-| Hangar | Description / Category / Keywords | `Gameplay`、`redstone, time, clock, utility, folia`；一句话 **111 字符、结尾少一个句号**（应为 112 字符，只能网页改） |
+| Hangar | Description / Category / Keywords | ✅ 一句话 112 字符、与本文逐字一致（2026-11-29 维护者手动改好；`platform-audit.sh` 现在也逐字比对）、`Gameplay`、`redstone, time, clock, utility, folia` |
 | Hangar | 主页（长描述）| `scripts/hangar-page.sh` 推送并读回校验，与本文逐字一致（正文 4,555 字符，页面接口回读 4,567 字符） |
-| Hangar | 版本描述 | **`0.5.0`–`0.10.0` 是空的（`*No description provided*`）**，`0.4.0` 仍是 `MVP Version`：这些版本发布时构建脚本还没设置 `changelog`。现已自动化（见「版本页文案」），新版本会带上发布说明；旧版本只能网页补（API 无编辑端点） |
+| Hangar | 版本描述 | **`0.5.0`–`0.10.0` 是空的（`*No description provided*`）**，`0.4.0` 仍是 `MVP Version`：这些版本发布时构建脚本还没设置 `changelog`。现已自动化（见「版本页文案」），新版本会带上发布说明；**历史版本不再补（维护者决定 2026-11-29，且 API 无编辑端点）** |
 | Modrinth | `description` / `body` | `scripts/modrinth-page.sh` 推送，读回验证一致（112 / 4,555 字符）|
 | Modrinth | 版本列表 | `0.4.0`–`0.10.0` 共 7 个版本均已在 API 侧创建；项目仍 `processing`（Under Review），匿名读不到版本对象 |
 | Modrinth | 截图 `gallery` | `[]`，建议补 1–2 张 |
@@ -225,7 +225,7 @@ Hangar：
 |---|---|---|
 | 名称 / 许可证 / 链接 / 平台 / 关键词 | `RealTime` / `MIT` / Source+Issues+Wiki / `PAPER` / `redstone,time,clock,utility,folia` | ✅ |
 | 分类 | `gameplay` | ✅（2026-11-26 改好） |
-| 一句话简介 | 111 字符，**结尾少一个句号**（权威文本 112 字符） | ⚠️ 只能网页改 |
+| 一句话简介 | 112 字符，与本文逐字一致 | ✅ |
 | 长描述（`mainPageContent`） | 4,555 字符（`scripts/hangar-page.sh` 写入并已核对） | ✅ |
 | `0.10.0` 资产 | 频道 `Release`、`PAPER 26.3`、2,382,718 B、sha256 `81f03b48…`（与 GitHub Release 一致） | ✅ |
 | 版本描述 | `0.4.0` = `MVP Version`；`0.5.0`–`0.10.0` 全空 | ⚠️ 只能网页改（见「版本页文案」） |
@@ -240,8 +240,7 @@ Modrinth 项目此时仍在 Under Review：令牌能读项目本体（简介/长
 （超过 2,000 字符按整行截断；手动发布时回退到 `CHANGELOG.md` 对应版本段）。
 `./gradlew :realtime-paper:printHangarChangelog -PprojectVersion=X.Y.Z` 可以预览实际会发送的内容。
 
-**已发布的 `0.4.0`–`0.10.0` 仍是空的**（`0.4.0` 是 `MVP Version`）：这些版本发布时构建脚本还没有设置 `changelog`。
-Hangar v1 API 没有"编辑已存在版本"的端点（`PATCH/POST/PUT /api/v1/projects/{slug}/versions/{version}` 实测 405，
-`/edit`、`/description` 子路径 404），所以**只能网页逐版补**：打开
-<https://hangar.papermc.io/OrzMC/RealTime/versions>，按 `CHANGELOG.md` 对应段落填；`0.10.0` 建议贴
-「安装与升级须知（0.10.0）」。
+**已发布的 `0.4.0`–`0.10.0` 保持为空 —— 维护者 2026-11-29 决定不补**：这些版本发布时构建脚本还没设置
+`changelog`，而 Hangar v1 API 没有"编辑已存在版本"的端点（`PATCH/POST/PUT
+/api/v1/projects/{slug}/versions/{version}` 实测 405，`/edit`、`/description` 子路径 404），
+补写只能网页逐版手工做，收益不值得。新版本从下一次发布起自动带说明。

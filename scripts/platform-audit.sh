@@ -21,6 +21,16 @@ EXPECTED_CATEGORY="${EXPECTED_HANGAR_CATEGORY:-gameplay}"
 # Hangar keywords are web-only (the project PATCH endpoint is 405), so the audit
 # reads them back instead of trusting the doc.
 EXPECTED_KEYWORDS="${EXPECTED_HANGAR_KEYWORDS:-redstone,time,clock,utility,folia}"
+# The one-liner is web-only on Hangar (no project PATCH endpoint), so it is read back
+# and compared with the authoritative copy in the doc instead of trusting it.
+DOC="$ROOT_DIR/docs/operations/platform-listings.md"
+EXPECTED_SUMMARY="$(python3 - "$DOC" <<'PY'
+import re, sys
+doc = open(sys.argv[1], encoding="utf-8").read()
+match = re.search(r"\| 一句话简介 \| (.*?) \|", doc)
+print(match.group(1).strip() if match else "")
+PY
+)"
 UA="OrzMC/RealTime platform-audit"
 API_HANGAR="https://hangar.papermc.io/api/v1"
 
@@ -40,7 +50,7 @@ else
   # and the page itself is served as text/plain by /pages/main/{slug}.
   page_len="$(curl -fsS --max-time 25 -A "$UA" "$API_HANGAR/pages/main/$HANGAR_SLUG" 2>/dev/null | wc -c || echo 0)"
   keywords="$(python3 -c 'import json,sys; print(",".join((json.loads(sys.argv[1]).get("settings") or {}).get("keywords") or []))' "$hangar")"
-  read -r name category license desc_len links platforms < <(
+  read -r name category license desc_len links platforms summary < <(
     python3 - "$hangar" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1])
@@ -54,6 +64,7 @@ print(
     len(d.get("description") or ""),
     len(links),
     platforms,
+    d.get("description") or "",
 )
 PY
   )
@@ -63,8 +74,15 @@ PY
     fail "category is '$category', expected '$EXPECTED_CATEGORY'"
   [[ "$license" == "$EXPECTED_LICENSE" ]] && pass "license: $license" ||
     fail "license is '$license', expected '$EXPECTED_LICENSE'"
-  [[ "$desc_len" -gt 20 ]] && pass "short description set ($desc_len chars)" ||
+  if [[ "$desc_len" -gt 20 ]]; then
+    if [[ -z "$EXPECTED_SUMMARY" || "$summary" == "$EXPECTED_SUMMARY" ]]; then
+      pass "short description matches the doc ($desc_len chars)"
+    else
+      fail "short description differs from the doc (${desc_len} chars): fix it in the Hangar web UI (no API)"
+    fi
+  else
     fail "short description missing ($desc_len chars)"
+  fi
   [[ "$page_len" -gt 200 ]] && pass "main page set ($page_len chars)" ||
     fail "main page missing ($page_len chars) — run scripts/hangar-page.sh (or paste the markdown from platform-listings.md)"
   [[ "$links" -ge 1 ]] && pass "links: $links entry set(s)" || fail "no links configured"
