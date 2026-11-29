@@ -187,6 +187,14 @@ class RealTimePlugin :
         }
 
         val configuration = checkNotNull(runtimeState).configuration
+        if (configuration.migratedMessages.isNotEmpty()) {
+            logger.info(
+                "RealTime migrated ${configuration.migratedMessages.size} message key(s) to the 0.10.0 shape " +
+                    "(the entries in messages.yml were kept, but those templates no longer match the code): " +
+                    configuration.migratedMessages.joinToString(", ") +
+                    ". Replace messages.yml with the bundled one to get the new wording.",
+            )
+        }
         logger.info(
             "RealTime ${description.version} enabled " +
                 "(timezone=${configuration.zoneId.id}, locale=${configuration.locale.toLanguageTag()}).",
