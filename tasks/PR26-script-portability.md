@@ -1,6 +1,6 @@
 # PR26 — 开发脚本跨平台：CRLF 门禁、去 jq、SHA-256 与原地编辑的回退
 
-> 状态：locally verified（PR 待开，基于 `main`）｜创建：2026-11-29 ｜依赖：无
+> 状态：CI verified（[PR #95](https://github.com/OrzMC/RealTime/pull/95)，待人工审查）｜创建：2026-11-29 ｜依赖：无
 
 ## 目标
 
@@ -66,7 +66,7 @@
 | `distribution-check.sh --version 0.10.0` | 预览 JSON 合法，`distribution check passed` | 2026-11-29 |
 | `distribution-check.sh --remote` | `Modrinth knows game version 26.3`、`loader paper/folia`，`distribution check passed` | 2026-11-29 |
 | `paper_stable_build` | 输出 `…/paper-26.3-265.jar 2c64cbdd…` | 2026-11-29 |
-| PR CI | 见 PR | — |
+| PR CI（[#95](https://github.com/OrzMC/RealTime/pull/95)） | `verify`、`validate` pass；Paper + Folia 的 `smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke` 全部 pass（10 个检查全绿） | 2026-11-29 |
 
 ## 后续
 
