@@ -1,6 +1,6 @@
 # Platform listings (Hangar / Modrinth)
 
-> 状态：生效中｜最后更新：2026-11-26
+> 状态：生效中｜最后更新：2026-11-29
 >
 > 本文保存 **Hangar** 与 **Modrinth** 项目页的权威文案与元数据。改文案先改这里，再同步到平台页面，
 > 避免两个平台各写一版、与 `docs/usage.md` 漂移。发布流程见 [`../release/process.md`](../release/process.md)，
@@ -34,14 +34,16 @@
 
 ### 网页字段的核对记录
 
-2026-11-26 全部核对完成（`scripts/platform-audit.sh` 全部 `ok`）：
+2026-11-29 复核完成（`scripts/platform-audit.sh` 全部 `ok`）：
 
 | 平台 | 字段 | 结果 |
 |---|---|---|
-| Hangar | Description / Category / Keywords | 已在网页更新：讲台版一句话、`Gameplay`、`redstone, time, clock, utility, folia` |
-| Hangar | 主页（长描述）| `scripts/hangar-page.sh` 推送，与本文逐字一致 |
-| Modrinth | `description` / `body` | `scripts/modrinth-page.sh` 推送，读回验证一致（112 / 3569 字符）|
-| Modrinth | 版本列表 | 只剩 `0.4.0` / `0.5.0` / `0.6.0`，重复上传的版本已删除 |
+| Hangar | Description / Category / Keywords | `Gameplay`、`redstone, time, clock, utility, folia`；一句话 **111 字符、结尾少一个句号**（应为 112 字符，只能网页改） |
+| Hangar | 主页（长描述）| `scripts/hangar-page.sh` 推送并读回校验，与本文逐字一致（正文 4,555 字符，页面接口回读 4,567 字符） |
+| Hangar | 版本描述 | **`0.5.0`–`0.10.0` 全为空（`*No description provided*`）**，`0.4.0` 仍是 `MVP Version`；发布插件不传版本描述、Hangar API 也没有编辑版本的端点 → 只能网页逐版补 |
+| Modrinth | `description` / `body` | `scripts/modrinth-page.sh` 推送，读回验证一致（112 / 4,555 字符）|
+| Modrinth | 版本列表 | `0.4.0`–`0.10.0` 共 7 个版本均已在 API 侧创建；项目仍 `processing`（Under Review），匿名读不到版本对象 |
+| Modrinth | 截图 `gallery` | `[]`，建议补 1–2 张 |
 
 `scripts/platform-audit.sh` 现在会核对 Hangar 分类与**关键词**、主页长度、每个版本的频道/游戏版本/sha256，
 以及 Modrinth 的简介、长描述、分类、许可证、链接、游戏版本与 loader；发版后跑一次即可确认两端没有漂移。
@@ -70,33 +72,42 @@ dropped for exactly that reason.)
 - Real-world time with an explicit `ZoneId` (default `Asia/Shanghai`); `/rtime` and `/rtime reload`.
 - Minute **or second** resolution (seconds by default), tick-level change detection, diff-only chunk-batched writes.
 - Two commands to read: `/rtime` (time + every clock) and `/rtime <name>` (one clock in detail). Five to write:
-  `create`, `on`, `off`, `place`, `remove` — with `status`, `cleanup` and `help` for everyone else.
-- In-game authoring: `/rtime create clock` builds at the block you aim at, grows the slots in the direction you face,
-  places the comparator / dust / lamp row per digit and starts enabled. `manual` skips the display and leaves every slot
-  unpositioned; `/rtime place clock 3` then **puts the lectern there immediately**, facing you, so the layout is
-  reviewable instead of a silent coordinate change.
+  `create`, `on`, `off`, `place`, `remove` — plus `status`, `cleanup`, `update`, `help` and `reload` for operators.
+- In-game authoring: `/rtime create clock` builds in the **air block in front of the face you aim at** (or the block you
+  stand in when nothing is targeted), grows the slots in the direction you face, places the comparator / dust / lamp row
+  per digit and starts enabled. `manual` skips the display and leaves every slot unpositioned; `nodisplay` keeps the
+  slots but skips the decoration. `/rtime place clock 3` then **puts the lectern there immediately**, facing you, so the
+  layout is reviewable instead of a silent coordinate change — and an already running clock is switched off first.
+- Coordinates can be absolute or relative (`/rtime place clock 3 ~ ~1 ~`), and moving a clock's slots by hand drops the
+  teaching display instead of rebuilding it at the old coordinates on the next `on`.
 - Durable lifecycle: turning a clock off keeps its lecterns and drops the book (comparator reads 0), `remove` queues a
-  crash-safe cleanup job, `retry` and `dismiss` let an operator finish a cleanup without editing YAML.
+  crash-safe cleanup job (again switching a running clock off first), `retry` and `dismiss` let an operator finish a
+  cleanup without editing YAML. Cleanup jobs also accept a unique short id such as `3f2a`.
 - Never overwrites blocks it did not place: anything foreign is reported as `NEEDS_ATTENTION`, never silently stolen.
 - Diagnostics behind `/rtime status`; optional PlaceholderAPI placeholders.
+- Help that fits the player: `/rtime help` lists only the verbs the sender may run and `/rtime help <verb>` explains one
+  verb with its gotchas. Suggested next steps in the chat are clickable — the command is **filled in**, never run for you.
 - Folia supported (`folia-supported: true`), no dependencies except optional PlaceholderAPI.
 
 ## Quick start
 
 ```
 /rtime                                   # current time + every clock
-/rtime create clock                      # stand where you want it, face the way it should extend
+/rtime create clock                      # look at the spot, face the way it should extend
 /rtime clock                             # that clock: slots, state, next steps
 /rtime off clock                         # book removed, comparator reads 0, lecterns stay
 /rtime create machine manual             # no lecterns yet; position every slot by hand
 /rtime place machine 0                   # put the lectern of digit 0 where you look
+/rtime place machine 1 ~ ~1 ~            # …or at a relative offset
 /rtime on machine                        # only once every slot has a position
-/rtime remove clock                      # queues cleanup of the blocks it placed (clock must be off)
+/rtime remove clock                      # disables if needed, queues cleanup of the blocks it placed
 /rtime cleanup                           # what is left to clean up
+/rtime cleanup dismiss 3f2a              # a unique prefix of the job id is enough
 ```
 
-`/rtime help` prints the whole surface in one page; `/rtime place clock 3` repositions a single slot (the clock must be
-off). Full command reference, permissions, wiring diagrams, the cleanup queue and an
+`/rtime help` lists the whole surface (only what you may run); `/rtime help place` explains one verb and its gotchas.
+`/rtime place clock 3` repositions a single slot and switches a running clock off first. Full command reference,
+permissions, wiring diagrams, the cleanup queue and an
 FAQ live in the [usage guide](https://github.com/OrzMC/RealTime/blob/main/docs/usage.md).
 
 ## Requirements
@@ -119,7 +130,7 @@ FAQ live in the [usage guide](https://github.com/OrzMC/RealTime/blob/main/docs/u
 | 字段 | 值 | 状态 |
 |---|---|---|
 | Title | `RealTime` | ✅ 已通过 `PATCH /v2/project/{id}` 写入 |
-| Summary | 上表的一句話簡介（121 字符） | ✅ |
+| Summary | 上表的一句话简介（112 字符） | ✅ |
 | Description | 上面的长描述 | ✅ |
 | Categories | `management` `technology` `utility` | ✅ |
 | Source / Issues / Wiki | 上表三个链接 | ✅ |
@@ -129,7 +140,7 @@ FAQ live in the [usage guide](https://github.com/OrzMC/RealTime/blob/main/docs/u
 
 > 注意：Modrinth 的新项目**上传第一个版本后必须点 `Submit for review`**，否则一直停在 draft、对外 404。
 > 提交后状态为 **Under Review**（API `status: processing`），审核期间版本上传照常工作；通过后匿名 API 才返回 200。
-> 2026-11-25 现状：`0.4.0` 已上传、项目已提交审核（Under Review）。
+> 2026-11-29 现状：`0.4.0`–`0.10.0` 均已上传，项目仍是 Under Review（`status: processing`、`requested_status: approved`，2026-11-23 提交）。
 
 ### Hangar（`OrzMC/RealTime`）
 
@@ -153,10 +164,10 @@ HANGAR_API_TOKEN=… scripts/hangar-page.sh      # 从本文档的 markdown 块�
 
 | 字段 | 值 |
 |---|---|
-| Category | `gameplay`（当前是 `misc`，需网页改） |
+| Category | `gameplay`（✅ 已在网页改好） |
 | License | `MIT` |
 | Description | `Real-world wall-clock time as redstone: one lectern per digit, comparator level = digit + 1, on Paper and Folia.` |
-| Main page content | 上面的长描述 —— **可用 `scripts/hangar-page.sh` 自动写入**（已写入，2,798 字符） |
+| Main page content | 上面的长描述 —— **可用 `scripts/hangar-page.sh` 自动写入**（已写入，4,555 字符） |
 | Links | Source / Issue tracker / Wiki 填上表三个链接 |
 | Tags | `redstone`、`time`、`utility`、`folia`（按平台可选清单挑最接近的） |
 | Platform | `PAPER`，平台版本 `26.3`（已配置） |
@@ -186,22 +197,23 @@ MODRINTH_TOKEN="$(cat ~/modrinth.token)" scripts/platform-audit.sh
 Hangar 部分不需要任何凭据（公开 API 就能读）；Modrinth 的项目在 draft / 审核中时，令牌没有 `READ_PROJECT` 就读不到，
 脚本会如实报 `cannot read the project` 而不是假装通过 —— 这时要么临时勾上 `READ_PROJECT` 再跑，要么以项目页截图为准。
 
-**2026-11-25 审计结果**（Hangar `OrzMC/RealTime` + Modrinth `pRGtDpaD`）：
+**2026-11-29 审计结果**（Hangar `OrzMC/RealTime` + Modrinth `pRGtDpaD`，对应 `v0.10.0`）：
 
-Modrinth（`status: processing`，`in_review: true`，`queued` 2026-11-25T14:21Z）：
+Modrinth（`status: processing` / `requested_status: approved`，2026-11-23 提交审核、至今未公开）：
 
 | 项 | 实际 | 结论 |
 |---|---|---|
 | id / slug / 标题 | `pRGtDpaD` / `realtimesignal` / `RealTime` | ✅ |
 | 项目类型 | `plugin`（v2 显示 `mod` 属正常） | ✅ |
-| 简介 / 长描述 | 121 字符 / 2,799 字符 | ✅ |
+| 简介 / 长描述 | 112 字符 / 4,555 字符 | ✅ |
+| 版本 | `0.4.0`–`0.10.0` 已创建（审核期间匿名/令牌都读不到版本对象） | ⏳ |
 | 分类 | `management`、`technology`、`utility` | ✅ |
 | 许可证 | `MIT` | ✅ |
 | loader / 游戏版本 | `paper` + `folia` / `26.3` | ✅ |
 | 链接 | source / issues / wiki | ✅ |
 | 图标 | 已上传（96px webp） | ✅ |
 | 截图 `gallery` | `[]` | ⚠️ 可选，建议后续补 1–2 张 |
-| 版本 `0.4.0` | 存在（版本 id `kKzydngL`），但**审核中版本接口返回 404** | ⏳ 审核通过后才能核对文件 sha256 |
+| 版本 `0.10.0` | GitHub 资产 2,382,718 B / sha256 `81f03b48…`，Hangar 同值（见下） | ✅ |
 
 > 审核期间 Modrinth 把版本对象也藏起来（`/v2/version/<id>` 与 `/v2/project/<id>/version` 都是 404，即使令牌有
 > `READ_PROJECT`）。所以"上传的 jar 是否与 GitHub Release 一致"要等公开后再跑一次审计 —— Hangar 那份已经确认
@@ -211,15 +223,21 @@ Hangar：
 
 | 项 | Hangar 实际 | 结论 |
 |---|---|---|
-| 名称 / 许可证 / 简介 / 链接 / 平台 / 关键词 | `RealTime` / `MIT` / 120 字符 / Source+Issues+Wiki / `PAPER` / `redstone,time,clock,utility,folia` | ✅ |
-| 分类 | `misc` | ❌ 应为 `gameplay` |
-| 长描述（`mainPageContent`） | 2,798 字符（`scripts/hangar-page.sh` 写入并已核对） | ✅ |
-| `0.4.0` 资产 | 频道 `Release`、`PAPER 26.3`、2,136,461 B、sha256 `8531becc…`（与 GitHub Release 一致） | ✅ |
-| `0.4.0` 版本描述 | `MVP Version` | ⚠️ 建议改成 v0.4.0 的 changelog 摘要 |
+| 名称 / 许可证 / 链接 / 平台 / 关键词 | `RealTime` / `MIT` / Source+Issues+Wiki / `PAPER` / `redstone,time,clock,utility,folia` | ✅ |
+| 分类 | `gameplay` | ✅（2026-11-26 改好） |
+| 一句话简介 | 111 字符，**结尾少一个句号**（权威文本 112 字符） | ⚠️ 只能网页改 |
+| 长描述（`mainPageContent`） | 4,555 字符（`scripts/hangar-page.sh` 写入并已核对） | ✅ |
+| `0.10.0` 资产 | 频道 `Release`、`PAPER 26.3`、2,382,718 B、sha256 `81f03b48…`（与 GitHub Release 一致） | ✅ |
+| 版本描述 | `0.4.0` = `MVP Version`；`0.5.0`–`0.10.0` 全空 | ⚠️ 只能网页改（见「版本页文案」） |
 
-Modrinth 项目此时处于 Under Review，令牌无 `READ_PROJECT` → 无法自动核对，待项目公开或临时授权后补。
+Modrinth 项目此时仍在 Under Review：令牌能读项目本体（简介/长描述/分类/链接/loader），
+但版本对象对它也是 404，所以"上传的 jar 是否与 GitHub Release 一致"要等项目公开后再跑一次审计。
 
-## 版本页文案
+## 版本页文案（Hangar 的 version description）
 
-`0.4.0` 在 Hangar 上的 version description 目前是 `MVP Version`，可改成对应 `CHANGELOG` 段落的摘要；
-**发布工作流不会更新已存在版本的描述**，只有新版本才会带上 `CHANGELOG.md` 对应段落。
+现状（2026-11-29 实测）：`0.4.0` 是 `MVP Version`，`0.5.0`–`0.10.0` **全部为空**（页面上显示
+`*No description provided*`）。原因：Hangar 发布走 `hangar-publish-plugin`，其 `version` 配置里没有描述字段，
+Hangar API 也没有"编辑已存在版本"的端点 —— **发布工作流不会、也没法写版本描述**。
+
+处理方式（只能网页逐版补）：打开 <https://hangar.papermc.io/OrzMC/RealTime/versions>，按 `CHANGELOG.md` 对应段落
+填每个版本的描述；`0.10.0` 建议直接贴「安装与升级须知（0.10.0）」那几条。以后每次发版后同样手工补一次。
