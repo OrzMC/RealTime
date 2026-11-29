@@ -4,6 +4,16 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 变更（命令更顺手）
+
+- **`/rtime remove` 会先自动关机**：开着的钟不再先被拒绝一次，插件按 `off` → `remove` 的顺序执行
+  （取书、输出归零、再拆），提示写明"已先关机再拆除"。手动 `off` → `remove` 仍然可用（想先看一眼布局就自己关）。
+- **坐标支持 `~` 相对位置**：`/rtime place clock 3 ~ ~1 ~`、`/rtime create clock at ~ ~2 ~`。
+  `~` 的基准与"不带坐标时的原点"一致（准星所指方块；没对着方块就是脚下那格），每个轴可以单独选绝对或相对；
+  控制台用 `~` 会被明确告知相对坐标只能在游戏里用。
+- **清理任务 ID 可以只写前几位**：`/rtime cleanup retry 3f2a`（至少 4 位十六进制，忽略大小写与短横线）。
+  队列里显示 8 位短 ID，Tab 补全也给短 ID；前缀撞车时提示"多写几位"而不是猜一个。旧的完整 UUID 写法继续有效。
+
 ### 修复（提示与帮助）
 
 - **命令提示不再把人带进死胡同**：漏参数时直接给出该动词的写法（`/rtime on` → `用法：/rtime on|off <钟名>`，
@@ -42,7 +52,9 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ### 安装与升级须知（Unreleased）
 
-- **没有命令行为变化**：所有命令的语法、权限与执行结果都不变；本条目只影响提示、帮助文案与 Tab 补全的候选列表。
+- **没有破坏性变更**，配置与数据格式不变，不需要迁移。
+- 行为变化三条（均向上兼容）：`remove` 自动先关机、坐标支持 `~`、清理任务 ID 支持短前缀
+  （旧的完整 UUID 写法继续有效）。
 - `messages.yml` 新增的键都是可选键（缺失时回退内置默认），**老配置文件不需要迁移**；
   `command.info.global-enabled` / `command.info.command-enabled` 不再必填（文件里留着也无害）。
 
