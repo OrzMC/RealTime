@@ -61,7 +61,14 @@ class RealTimeCommandHandler(
         args: Array<out String>,
     ): Boolean {
         val state = currentState()
-        when (val invocation = CommandSyntax.parse(args)) {
+        val invocation = CommandSyntax.parse(args)
+        // `general.enabled: false` is the single read-only switch: reads and the
+        // placeholders keep working, everything that writes the world refuses here.
+        if (!state.configuration.generalEnabled && invocation.writesDevices()) {
+            target.sendMessage(state.messages.render("command.disabled"))
+            return true
+        }
+        when (invocation) {
             Invocation.Overview -> showOverview(target, state)
             is Invocation.ShowDevice -> showDevice(target, state, invocation.name)
             is Invocation.Create -> createDevice(target, state, invocation)
@@ -119,10 +126,6 @@ class RealTimeCommandHandler(
         state: RuntimeState,
     ) {
         if (!target.hasPermission(COMMAND_PERMISSION)) return sendNoPermission(target, state)
-        if (!state.configuration.generalEnabled || !state.configuration.commandEnabled) {
-            target.sendMessage(state.messages.render("command.disabled"))
-            return
-        }
         val snapshot = state.timeService.snapshot()
         target.sendMessage(
             state.messages.render(
@@ -385,6 +388,20 @@ class RealTimeCommandHandler(
         val slot = invocation.slot ?: return
         val previous = device.outputs.firstOrNull { it.bitIndex == slot }
         if (!acquireEditSlot(target, state)) return
+        // Slots move while the clock is off so nothing keeps writing the old spot;
+        // doing that step here is the same as asking for `off` first, minus the error.
+        val wasEnabled = device.enabled
+        if (wasEnabled) {
+            runCatching { administration.setEnabled(device.id, false) }.onFailure { exception ->
+                sendFailure(target, state, exception)
+                return
+            }
+            target.sendMessage(state.messages.render("command.place.auto-disabled"))
+        }
+        // The teaching display belongs to the layout `create` built; moving a slot
+        // makes the layout hand-made, so clear it before the record changes.
+        val hadDisplay = device.demoBlocks.isNotEmpty()
+        if (hadDisplay) devicePlacement?.clearDisplay(device.id)
 
         runCatching { administration.setOutput(device.id, slot, coordinates.x, coordinates.y, coordinates.z) }.fold(
             onSuccess = { updated ->
@@ -412,6 +429,7 @@ class RealTimeCommandHandler(
                         ),
                     ),
                 )
+                if (hadDisplay) target.sendMessage(state.messages.render("command.place.display-cleared"))
                 warnIfRedstoneDisabled(target, state)
             },
             onFailure = { exception -> sendEditFailure(target, state, exception, device.name) },
@@ -843,6 +861,14 @@ class RealTimeCommandHandler(
 
     /** How a job id is shown: eight hex digits, which the commands accept back. */
     private fun shortId(id: UUID): String = id.toString().take(SHORT_ID_LENGTH)
+
+    /** True for the invocations that place, move or retire blocks. */
+    private fun Invocation.writesDevices(): Boolean =
+        when (this) {
+            is Invocation.Create, is Invocation.Toggle, is Invocation.Place, is Invocation.Remove -> true
+            is Invocation.Cleanup -> action !is CleanupAction.List
+            else -> false
+        }
 
     /** Renders a parse error, resolving the verb's syntax line for the generic usage error. */
     private fun renderInvalid(

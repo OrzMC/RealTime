@@ -126,7 +126,6 @@ class RealTimePlaceholderExpansionTest {
                 zoneId = ZoneId.of("Asia/Shanghai"),
                 locale = Locale.US,
                 debugLogging = false,
-                commandEnabled = true,
                 commandFormat = "uuuu-MM-dd HH:mm:ss XXX",
                 messages = emptyMap(),
             )

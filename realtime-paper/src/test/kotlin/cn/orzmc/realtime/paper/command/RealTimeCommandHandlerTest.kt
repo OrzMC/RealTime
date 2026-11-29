@@ -1,5 +1,6 @@
 package cn.orzmc.realtime.paper.command
 
+import cn.orzmc.realtime.core.device.DemoBlock
 import cn.orzmc.realtime.core.device.DeviceOutput
 import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.OutputResolution
@@ -218,14 +219,62 @@ class RealTimeCommandHandlerTest {
     }
 
     @Test
-    fun `place refuses a clock that is still running`() {
+    fun `place turns a running clock off first instead of refusing`() {
         val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = true)))
         val target = target(EDIT, placement = placement())
         val handler = handler(administration = administration)
 
         handler.execute(target, arrayOf("place", "lobby", "1"))
 
-        assertTrue(target.messages.single().contains("先关机"), target.messages.toString())
+        assertEquals(listOf(false), administration.toggles)
+        assertTrue(target.messages.any { it.contains("已先关机") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("讲台已立起") }, target.messages.toString())
+    }
+
+    @Test
+    fun `place drops the teaching display and says so`() {
+        val device =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "lobby",
+                worldName = "world",
+                enabled = false,
+                outputs = (0 until 6).map { DeviceOutput(it, it * 2, 64, 0) },
+                demoBlocks = listOf(DemoBlock(0, 64, 1, "minecraft:redstone_lamp")),
+            )
+        val administration = RecordingDeviceAdministration(listOf(device))
+        val placement = RecordingPlacement()
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration, placement = placement)
+
+        handler.execute(target, arrayOf("place", "lobby", "1"))
+
+        assertEquals(1, placement.clearedDisplays)
+        assertTrue(target.messages.any { it.contains("展示方块") }, target.messages.toString())
+    }
+
+    @Test
+    fun `read-only mode refuses writes but keeps the time readable`() {
+        val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = false)))
+        val target = target(VIEW, EDIT, TOGGLE, RETIRE)
+        val handler = handler(administration = administration, generalEnabled = false)
+
+        handler.execute(target, emptyArray())
+        assertTrue(target.messages.first().contains("2026-11-23 23:59:00"), target.messages.toString())
+
+        target.messages.clear()
+        handler.execute(target, arrayOf("create", "lobby2"))
+        assertTrue(target.messages.single().contains("只读模式"), target.messages.toString())
+        assertNull(administration.created)
+
+        target.messages.clear()
+        handler.execute(target, arrayOf("place", "lobby", "1"))
+        assertTrue(target.messages.single().contains("只读模式"), target.messages.toString())
+        assertTrue(administration.toggles.isEmpty(), administration.toggles.toString())
+
+        target.messages.clear()
+        handler.execute(target, arrayOf("status"))
+        assertTrue(target.messages.any { it.contains("运行状态") }, target.messages.toString())
     }
 
     @Test
@@ -543,10 +592,11 @@ class RealTimeCommandHandlerTest {
         retirement: DeviceRetirementAdministration? = null,
         cleanup: DeviceCleanupAdministration? = null,
         updates: UpdateAdministration? = null,
+        generalEnabled: Boolean = true,
     ) = RealTimeCommandHandler(
         pluginVersion = "0.6.0-SNAPSHOT",
-        currentState = { state() },
-        reload = { Result.success(state()) },
+        currentState = { state(generalEnabled) },
+        reload = { Result.success(state(generalEnabled)) },
         deviceAdministration = administration,
         deviceDiagnostics = { snapshot },
         devicePlacement = placement,
@@ -556,14 +606,13 @@ class RealTimeCommandHandlerTest {
         skippedLegacyDevices = { emptyList() },
     )
 
-    private fun state(): RuntimeState {
+    private fun state(generalEnabled: Boolean = true): RuntimeState {
         val configuration =
             RealTimeConfiguration(
-                generalEnabled = true,
+                generalEnabled = generalEnabled,
                 zoneId = ZoneId.of("Asia/Shanghai"),
                 locale = Locale.forLanguageTag("zh-CN"),
                 debugLogging = false,
-                commandEnabled = true,
                 commandFormat = "uuuu-MM-dd HH:mm:ss XXX",
                 messages = emptyMap(),
             )
@@ -798,6 +847,11 @@ class RealTimeCommandHandlerTest {
 
     private class RecordingPlacement : DevicePlacement {
         var placed: Placed? = null
+        var clearedDisplays = 0
+
+        override fun clearDisplay(deviceId: UUID) {
+            clearedDisplays += 1
+        }
 
         override fun placeSlotNow(
             deviceId: UUID,

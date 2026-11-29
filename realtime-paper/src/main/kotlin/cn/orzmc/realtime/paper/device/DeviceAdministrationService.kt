@@ -204,7 +204,9 @@ class DeviceAdministrationService(
                     enabled = currentDevice.enabled,
                     outputs = currentDevice.outputs.map { output -> if (output.bitIndex == bitIndex) target else output },
                     resolution = currentDevice.resolution,
-                    demoBlocks = currentDevice.demoBlocks,
+                    // A hand-placed layout no longer matches the teaching display, so it
+                    // is dropped instead of being rebuilt at the old coordinates.
+                    demoBlocks = emptyList(),
                 )
             val updatedDevices =
                 currentState.devices.map { device ->

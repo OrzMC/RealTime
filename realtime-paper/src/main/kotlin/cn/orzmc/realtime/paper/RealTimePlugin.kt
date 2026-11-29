@@ -2,10 +2,12 @@ package cn.orzmc.realtime.paper
 
 import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.time.ClockRealTimeService
+import cn.orzmc.realtime.paper.command.BlockPos
 import cn.orzmc.realtime.paper.command.CommandTarget
 import cn.orzmc.realtime.paper.command.PlayerPlacement
 import cn.orzmc.realtime.paper.command.RealTimeCommandHandler
 import cn.orzmc.realtime.paper.command.RuntimeState
+import cn.orzmc.realtime.paper.command.placementAnchor
 import cn.orzmc.realtime.paper.config.RealTimeConfigurationLoader
 import cn.orzmc.realtime.paper.device.DeviceAdministrationService
 import cn.orzmc.realtime.paper.device.DeviceCleanupAdministrationService
@@ -369,20 +371,30 @@ class RealTimePlugin :
         override val actorName: String = if (sender is Player) sender.name else "console"
 
         /**
-         * Aims of the executing player: the targeted block when one is within
-         * reach, otherwise the block the player stands on.
+         * Where the coordinate-free forms put the clock.
+         *
+         * Aiming at a block targets the **air block in front of the face you look
+         * at** — the spot a hand-placed lectern would occupy — so aiming at the
+         * floor builds on top of it instead of inside it. Aiming at nothing uses the
+         * block the player stands in (never the floor block underneath, which would
+         * bury every lectern).
          */
         override val placement: PlayerPlacement? =
             (sender as? Player)?.let { player ->
                 val world = player.world
-                val aimed = player.getTargetBlockExact(PLACEMENT_REACH)?.location
-                val standing = player.location
-                val base = aimed ?: standing.clone().subtract(0.0, 1.0, 0.0)
+                val aimed = player.getTargetBlockExact(PLACEMENT_REACH)
+                val feet = player.location
+                val base =
+                    placementAnchor(
+                        aimed = aimed?.let { BlockPos(it.x, it.y, it.z) },
+                        face = player.getTargetBlockFace(PLACEMENT_REACH),
+                        feet = BlockPos(feet.blockX, feet.blockY, feet.blockZ),
+                    )
                 PlayerPlacement(
                     worldName = world.name,
-                    x = base.blockX,
-                    y = base.blockY,
-                    z = base.blockZ,
+                    x = base.x,
+                    y = base.y,
+                    z = base.z,
                     axis =
                         when (player.facing) {
                             org.bukkit.block.BlockFace.NORTH -> LayoutAxis.Z_MINUS

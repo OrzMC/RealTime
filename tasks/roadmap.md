@@ -27,6 +27,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR21 | Command feedback: one syntax source for help and usage errors, concrete missing-argument reports, spelling suggestions, permission-aware hints | In progress — [PR21 contract](PR21-command-feedback.md) | PR20 |
 | PR22 | Tab completion: fix option/coordinate progression, filter by permission, complete only unplaced slots, first `CommandCompletionTest` | In progress — [PR22 contract](PR22-command-completion.md) | PR21 |
 | PR23 | Command ergonomics: `remove` disables first, `~` relative coordinates, short cleanup job references | In progress — [PR23 contract](PR23-command-ergonomics.md) | PR22 |
+| PR24 | Live feedback: display blocks follow the layout no more, the anchor is the air block you aim into, `place` disables first, `~` completion, drop the `command.yml` switch | In progress — [PR24 contract](PR24-live-feedback.md) | PR23 |
 
 ## Milestones
 

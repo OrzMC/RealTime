@@ -189,7 +189,6 @@ class RedstoneDeviceManagerDemoTest {
                 zoneId = ZoneId.of("Asia/Shanghai"),
                 locale = Locale.forLanguageTag("zh-CN"),
                 debugLogging = false,
-                commandEnabled = true,
                 commandFormat = "uuuu-MM-dd HH:mm:ss XXX",
                 messages = emptyMap(),
             )

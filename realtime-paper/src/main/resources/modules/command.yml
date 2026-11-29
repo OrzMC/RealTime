@@ -1,2 +1,4 @@
-enabled: true
+# 时间显示格式（`java.time` 的 DateTimeFormatter 模式）。
+# 命令本身不再有开关：只读模式请用 config.yml -> general.enabled: false，
+# 权限请用 realtime.command / realtime.device.* / realtime.update。
 format: 'uuuu-MM-dd HH:mm:ss XXX'

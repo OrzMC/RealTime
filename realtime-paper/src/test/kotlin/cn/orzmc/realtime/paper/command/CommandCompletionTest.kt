@@ -68,14 +68,24 @@ class CommandCompletionTest {
     }
 
     @Test
-    fun `at suppresses suggestions until the three coordinates are on the line`() {
-        assertEquals(emptyList<String>(), complete("create", "lobby", "at", ""))
-        assertEquals(emptyList<String>(), complete("create", "lobby", "at", "1", ""))
-        assertEquals(emptyList<String>(), complete("create", "lobby", "at", "1", "64", ""))
+    fun `at suggests the tilde shorthand until the three coordinates are on the line`() {
+        assertEquals(listOf("~"), complete("create", "lobby", "at", ""))
+        assertEquals(listOf("~"), complete("create", "lobby", "at", "~", ""))
+        // A number in progress filters the shorthand out instead of hiding it silently.
+        assertEquals(emptyList<String>(), complete("create", "lobby", "at", "1"))
+        assertEquals(listOf("~"), complete("create", "lobby", "at", "~", "~5", ""))
         assertEquals(
             listOf("minute", "second", "manual", "nodisplay", "facing"),
             complete("create", "lobby", "at", "1", "64", "0", ""),
         )
+    }
+
+    @Test
+    fun `place offers the tilde shorthand for the three coordinates`() {
+        assertEquals(listOf("~"), complete("place", "lobby", "1", ""))
+        assertEquals(listOf("~"), complete("place", "lobby", "1", "~", ""))
+        assertEquals(listOf("~"), complete("place", "lobby", "1", "~", "~-1", ""))
+        assertEquals(emptyList<String>(), complete("place", "lobby", "1", "~", "~-1", "64", ""))
     }
 
     @Test

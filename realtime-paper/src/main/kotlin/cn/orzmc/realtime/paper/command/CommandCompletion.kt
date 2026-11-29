@@ -85,7 +85,10 @@ object CommandCompletion {
             CommandSyntax.PLACE -> {
                 if (!hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) return emptyList()
                 if (typed.size == 1) return matching(deviceNames())
-                if (typed.size > 2) return emptyList()
+                // Slot, then three coordinates: offer the `~` shorthand the way
+                // vanilla `setblock` does instead of leaving the token blank.
+                if (typed.size in 3..5) return matching(listOf(RELATIVE))
+                if (typed.size > 5) return emptyList()
                 val device = devices.firstOrNull { it.name.equals(typed[1], ignoreCase = true) } ?: return emptyList()
                 // Offer the slots that still need a position first; once every slot has
                 // one, all slots are offered so a placed one can be moved.
@@ -127,7 +130,7 @@ object CommandCompletion {
         if (rest.isEmpty()) return emptyList()
         val options = rest.drop(1).map { it.lowercase(Locale.ROOT) }
         val atIndex = options.indexOfLast { it == AT }
-        if (atIndex >= 0 && options.size - atIndex - 1 < 3) return emptyList()
+        if (atIndex >= 0 && options.size - atIndex - 1 < 3) return matching(listOf(RELATIVE))
         if (options.lastOrNull() == FACING) return matching(FACINGS)
 
         val used = options.toSet()
@@ -144,6 +147,7 @@ object CommandCompletion {
     }
 
     private const val AT = "at"
+    private const val RELATIVE = "~"
     private const val FACING = "facing"
     private const val MANUAL = "manual"
     private const val NO_DISPLAY = "nodisplay"
