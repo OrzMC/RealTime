@@ -1,6 +1,6 @@
 # PR23 — 命令更顺手：`remove` 自动关机、`~` 相对坐标、清理任务短 ID
 
-> 状态：CI verified（[PR #92](https://github.com/OrzMC/RealTime/pull/92)，基于 PR22 分支，待人工审查）｜创建：2026-11-27 ｜依赖：PR21、PR22
+> 状态：merged（[PR #92](https://github.com/OrzMC/RealTime/pull/92) → `63bcb9e`）｜创建：2026-11-27 ｜依赖：PR21、PR22
 >
 > 依赖原因：三处都是同一批命令代码/文案，基于 PR22 分支切出，保证回归测试在完整改动上跑。
 
@@ -67,7 +67,7 @@
 | `./scripts/verify.sh` | 同 PR21/PR22：本机 CRLF 门禁误报（环境问题），等价门禁逐条通过 | 2026-11-27 |
 | PR CI（[#92](https://github.com/OrzMC/RealTime/pull/92)） | `verify`、`validate` pass；运行冒烟 matrix 首次失败是 Maven Central 返回 **HTTP 429**（`paper-api` 拉不下来，非代码问题），`gh run rerun --failed` 后 Paper + Folia 的 `smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke` 全部 pass | 2026-11-29 |
 | 真机/冒烟 | `cleanup-smoke`（Paper + Folia）覆盖"建→关→拆→清理队列"，短 ID 与自动关机路径在真服上通过 | 2026-11-29 |
-| 合并提交 | — | — |
+| 合并提交 | `63bcb9e`（squash，PR #92） | 2026-11-29 |
 
 ## 后续
 

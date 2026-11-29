@@ -1,6 +1,6 @@
 # PR21 — 命令提示与帮助文案对齐（语法单一来源、缺参数说清楚、拼错给建议）
 
-> 状态：CI verified（[PR #90](https://github.com/OrzMC/RealTime/pull/90)，待人工审查）｜创建：2026-11-27 ｜依赖：无
+> 状态：merged（[PR #90](https://github.com/OrzMC/RealTime/pull/90) → `493a712`）｜创建：2026-11-27 ｜依赖：无
 >
 > 证据见文末「证据」表；未合并前状态停在 `locally verified`。
 
@@ -90,7 +90,7 @@
 | `bash scripts/distribution-check.sh` | **跳过**：本机没有 `jq`（`line 91: jq: command not found`），CI 会跑 | 2026-11-27 |
 | PR CI（[#90](https://github.com/OrzMC/RealTime/pull/90)） | `verify` pass、`validate` pass、`smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke`（Paper + Folia）全部 pass，3 个 workflow 全绿 | 2026-11-27 |
 | 真机/冒烟 | 不适用（无世界写入/调度路径变化；`smoke-server.sh` 断言的 `/rtime` 概览文案未改） | — |
-| 合并提交 | — | — |
+| 合并提交 | `493a712`（squash，PR #90） | 2026-11-29 |
 
 ## 后续
 

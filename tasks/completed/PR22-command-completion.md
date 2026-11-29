@@ -1,6 +1,6 @@
 # PR22 — Tab 补全修正（选项推进、按权限过滤、只补未放置槽位、首个补全测试）
 
-> 状态：CI verified（[PR #91](https://github.com/OrzMC/RealTime/pull/91)，基于 PR21 分支，待人工审查）｜创建：2026-11-27 ｜依赖：PR21
+> 状态：merged（[PR #91](https://github.com/OrzMC/RealTime/pull/91) → `4e6ef7f`）｜创建：2026-11-27 ｜依赖：PR21
 >
 > 依赖原因：两者都改 `messages.yml`/`RealTimeCommandHandler`，本分支从 PR21 分支切出；PR21 合并后本 PR 的
 > diff 会自然收敛成"只动补全"。
@@ -68,7 +68,7 @@ Tab 补全始终给出**下一步能用的词**：`facing` 给了值就继续给
 | `./scripts/verify.sh` | 同 PR21：本机 CRLF 门禁误报（环境问题），等价门禁逐条通过 | 2026-11-27 |
 | PR CI（[#91](https://github.com/OrzMC/RealTime/pull/91)） | `verify` pass、`validate` pass、`smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke`（Paper + Folia）全部 pass，3 个 workflow 全绿 | 2026-11-27 |
 | 真机/冒烟 | 不适用（补全是纯函数，无世界访问） | — |
-| 合并提交 | — | — |
+| 合并提交 | `4e6ef7f`（squash，PR #91） | 2026-11-29 |
 
 ## 后续
 

@@ -1,4 +1,4 @@
-# RealTime Roadmap
+undefined | Complete — [PR26 contract](completed/PR26-script-portability.md), PR 95 (`bec8d37`) |undefined | Complete — [PR25 contract](completed/PR25-help-and-clickable.md), PR 94 (`95596c6`) |undefined | Complete — [PR24 contract](completed/PR24-live-feedback.md), PR 93 (`41e65f2`) |undefined | Complete — [PR23 contract](completed/PR23-command-ergonomics.md), PR 92 (`63bcb9e`) |undefined | Complete — [PR22 contract](completed/PR22-command-completion.md), PR 91 (`4e6ef7f`) |undefined | Complete — [PR21 contract](completed/PR21-command-feedback.md), PR 90 (`493a712`) |# RealTime Roadmap
 
 This is a plan, not a claim of implementation. Update statuses only with evidence.
 
@@ -24,12 +24,12 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR18 | `device demo` teaching builds (schema v5) and safe slot edits | Complete — PR #41 (`ebeee56`), #40 (`27ecc01`) | PR17 |
 | PR19 | Redstone module on by default, stated module/limit state in logs, miss-proof warnings | Complete — PR #68 (`8bb951c`), #69 (`bf1558a`) | PR18 |
 | PR20 | Command surface v2: flat verbs, one command per clock, per-slot placement, tab completion and help | Complete — #70 (`5e91ab8`), #67 (`024c8c1`), #65 (`26f1cca`) | PR19 |
-| PR21 | Command feedback: one syntax source for help and usage errors, concrete missing-argument reports, spelling suggestions, permission-aware hints | In progress — [PR21 contract](PR21-command-feedback.md) | PR20 |
-| PR22 | Tab completion: fix option/coordinate progression, filter by permission, complete only unplaced slots, first `CommandCompletionTest` | In progress — [PR22 contract](PR22-command-completion.md) | PR21 |
-| PR23 | Command ergonomics: `remove` disables first, `~` relative coordinates, short cleanup job references | In progress — [PR23 contract](PR23-command-ergonomics.md) | PR22 |
-| PR24 | Live feedback: display blocks follow the layout no more, the anchor is the air block you aim into, `place` disables first, `~` completion, drop the `command.yml` switch | In progress — [PR24 contract](PR24-live-feedback.md) | PR23 |
-| PR25 | `/rtime help <verb>`, permission-filtered help page, clickable next-step lines (`suggest_command`), clock-name validation | In progress — [PR25 contract](PR25-help-and-clickable.md) | PR24 |
-| PR26 | Portable dev scripts: CRLF gate, jq-free JSON, SHA-256 and in-place edit fallbacks for Windows/macOS/Linux | In progress — [PR26 contract](PR26-script-portability.md) | — |
+| PR21 | Command feedback: one syntax source for help and usage errors, concrete missing-argument reports, spelling suggestions, permission-aware hints | Complete — [#90](https://github.com/OrzMC/RealTime/pull/90) (`493a712`), [contract](completed/PR21-command-feedback.md) | PR20 |
+| PR22 | Tab completion: fix option/coordinate progression, filter by permission, complete only unplaced slots, first `CommandCompletionTest` | Complete — [#91](https://github.com/OrzMC/RealTime/pull/91) (`4e6ef7f`), [contract](completed/PR22-command-completion.md) | PR21 |
+| PR23 | Command ergonomics: `remove` disables first, `~` relative coordinates, short cleanup job references | Complete — [#92](https://github.com/OrzMC/RealTime/pull/92) (`63bcb9e`), [contract](completed/PR23-command-ergonomics.md) | PR22 |
+| PR24 | Live feedback: display blocks follow the layout no more, the anchor is the air block you aim into, `place` disables first, `~` completion, drop the `command.yml` switch | Complete — [#93](https://github.com/OrzMC/RealTime/pull/93) (`41e65f2`), [contract](completed/PR24-live-feedback.md) | PR23 |
+| PR25 | `/rtime help <verb>`, permission-filtered help page, clickable next-step lines (`suggest_command`), clock-name validation | Complete — [#94](https://github.com/OrzMC/RealTime/pull/94) (`95596c6`), [contract](completed/PR25-help-and-clickable.md) | PR24 |
+| PR26 | Portable dev scripts: CRLF gate, jq-free JSON, SHA-256 and in-place edit fallbacks for Windows/macOS/Linux | Complete — [#95](https://github.com/OrzMC/RealTime/pull/95) (`bec8d37`), [contract](completed/PR26-script-portability.md) | — |
 
 ## Milestones
 
