@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source "$(dirname "$0")/_common.sh"
 PROJECT="${1:?Usage: smoke-server.sh <paper|folia>}"
 MC_VERSION="${MC_VERSION:-26.3}"
 RCON_PORT="${RCON_PORT:-25575}"
@@ -27,8 +27,7 @@ trap cleanup EXIT
 API_URL="https://fill.papermc.io/v3/projects/$PROJECT/versions/$MC_VERSION/builds"
 echo "Resolving latest stable $PROJECT $MC_VERSION build..."
 BUILDS="$(curl --fail --silent --show-error --connect-timeout 15 --max-time 30 -H 'User-Agent: OrzMC-RealTime-CI/1.0 (https://github.com/OrzMC/RealTime)' "$API_URL")"
-DOWNLOAD_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads."server:default".url) // empty' <<< "$BUILDS")"
-SHA256="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads."server:default".checksums.sha256) // empty' <<< "$BUILDS")"
+read -r DOWNLOAD_URL SHA256 < <(paper_stable_build "$BUILDS" || true)
 
 if [[ -z "$DOWNLOAD_URL" || -z "$SHA256" ]]; then
   echo "No stable $PROJECT $MC_VERSION build with SHA-256 metadata is available." >&2
@@ -37,7 +36,7 @@ fi
 
 echo "Downloading server artifact..."
 curl --fail --location --silent --show-error --connect-timeout 15 --max-time 180 "$DOWNLOAD_URL" -o "$WORK_DIR/server.jar"
-echo "$SHA256  $WORK_DIR/server.jar" | sha256sum --check -
+sha256_verify "$SHA256" "$WORK_DIR/server.jar"
 echo "Server artifact checksum verified."
 
 mkdir -p "$WORK_DIR/plugins"
