@@ -4,6 +4,10 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+_尚无条目。_
+
+## [0.10.0]
+
 ### 修复（开发脚本的跨平台兼容）
 
 - **`./scripts/verify.sh` 在 Windows 上不再误报 CRLF**：原来的门禁把回车符当作 `git grep` 的模式，Git for Windows
@@ -84,17 +88,26 @@ All notable changes to RealTime are documented here. Release automation requires
 - `plugin.yml`：`usage` 改成一行指针（多行文本只在 `/help rtime` 里出现且与帮助页漂移），
   `realtime.command` 的描述不再声称它包含"plugin info"（`/rtime info` 早已移除）。
 
-### 安装与升级须知（Unreleased）
+### 安装与升级须知（0.10.0）
 
-- **一个配置项被移除**：`modules/command.yml → enabled` 不再读取（文件里留着也不会报错）。它此前的唯一效果是
-  隐藏 `/rtime` 概览，其他命令照常执行；需要只读模式请用 `config.yml → general.enabled: false`，
-  需要控制谁能用命令请用 `realtime.command` / `realtime.device.*` 权限。
-- 数据格式不变，不需要迁移。
-- 行为变化三条（均向上兼容）：`remove` 自动先关机、坐标支持 `~`、清理任务 ID 支持短前缀
-  （旧的完整 UUID 写法继续有效）。
-- `messages.yml` 新增的键都是可选键（缺失时回退内置默认），**老配置文件不需要迁移**；
-  `command.info.global-enabled` / `command.info.command-enabled` 不再必填（文件里留着也无害）。
-
+- **建议换掉 `plugins/RealTime/messages.yml`**：这一版把提示/帮助文案整体重写了（`command.syntax.*`、`command.help.*-note`、
+  `command.place.auto-disabled` 等）。加载器只补**缺失**的键、不覆盖你已有的键，所以老 `messages.yml` 里的旧文案会
+  继续生效（例如老的 `command.usage` 仍是 v0.1 的写法，`command.device.hint` 会残留 `{actions}` 占位符）。
+  想看到新文案就用新版文件替换（或删掉对应键让默认值生效）；自定义过的条目请手动同步。
+- **`modules/command.yml` 的 `enabled` 已移除**：它此前只隐藏 `/rtime` 概览、其他命令照常执行。文件里留着不会报错、
+  只是不再生效。只读需求请用 `config.yml → general.enabled: false` —— 现在它会**拒绝所有写世界的命令**
+  （建钟/开关机/摆位/拆除/清理队列），时间、`status`、`help`、占位符照常。
+- **行为变化（都向上兼容，不需要迁移）**：
+  - `/rtime remove` 与 `/rtime place` 对开着的钟会**先自动关机**，不再先报一次"请先关机"。
+  - 坐标支持 `~` 相对位置（`/rtime place clock 3 ~ ~1 ~`、`create … at ~ ~2 ~`），基准 = 准星方块外侧的空中格，
+    没对着方块时用你站着的那格。
+  - 清理任务 ID 可以只写前几位（≥4 位十六进制），队列里显示 8 位短 ID，Tab 补全也给短 ID；完整 UUID 继续有效。
+  - **手工 `place` 过之后，这台钟不再重新生成展示方块**（比较器/红石线/灯），旧位置也不再算"已占用"。
+    如果你的钟之前因为挪讲台而每次 `on` 都在原地长出一套装饰，这一版修好了；想要展示就用 `create` 新建或一开始用 `nodisplay`。
+  - `/rtime help` 现在按权限过滤，并支持 `/rtime help <动词>`；提示行里的"下一步"可以点击（只填入聊天栏，不自动执行）。
+  - 钟名限制为 ≤24 字符、不含 `&` `§` `{` `}` 或空格（只影响新建；已有名字照常加载）。
+- **数据格式不变**：`data/devices.yml` 仍是 schema 7，不需要迁移；`config.yml` 不变。
+- 本版没有破坏性变更；升级只需替换 jar（和可选的 `messages.yml`）。
 
 ## [0.9.0]
 
