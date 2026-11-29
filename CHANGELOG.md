@@ -9,7 +9,7 @@ All notable changes to RealTime are documented here. Release automation requires
 - **Hangar 版本描述自动化**：发布时把发布说明（与 GitHub Release 同一份文本）作为 Hangar 的版本描述发送——
   工作流传 `-PhangarChangelogFile=dist/release-notes.md`，构建脚本经 publish 插件的 `changelog` 字段提交，
   超过 2,000 字符按整行截断；手动发布回退到 `CHANGELOG.md` 对应版本段。此前 `0.5.0`–`0.10.0` 的版本页都是
-  `No description provided`（构建脚本没设置该字段）。
+  `No description provided`（构建脚本没设置该字段）；历史版本不再补，从下一次发布起自动带上。
 - **从 0.9.0 升级不再需要手动换 `messages.yml`**：加载器会把"形状已经不匹配"的键替换成内置默认——
   `command.usage` 与 `command.help.*` 缺 `{usage}`、`command.device.hint` 仍带 `{name}`/`{actions}`、
   `command.toggle.incomplete` / `command.place.must-disable` / `command.remove.must-disable` 仍写 `<名字>`。
