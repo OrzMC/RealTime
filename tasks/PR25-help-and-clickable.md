@@ -1,6 +1,6 @@
 # PR25 — `/rtime help <动词>`、按权限过滤的帮助页、可点击的"下一步"、钟名校验
 
-> 状态：locally verified（PR 待开）｜创建：2026-11-29 ｜依赖：PR24
+> 状态：CI verified（[PR #94](https://github.com/OrzMC/RealTime/pull/94)，待人工审查）｜创建：2026-11-29 ｜依赖：PR24
 >
 > 来源：维护者确认「`/rtime help <动词>` 与可点击命令按推荐做」。可点击按推荐里的**方案 A**（只让"下一步"行带
 > click 事件，`suggest_command`，不整体切 Adventure）。
@@ -63,8 +63,8 @@
 
 | 项 | 结果 | 时间 |
 |---|---|---|
-| `./gradlew clean check spotlessCheck build` | 见 PR | 2026-11-29 |
-| PR CI（job 列表） | 见 PR | — |
+| `./gradlew clean check spotlessCheck build` | BUILD SUCCESSFUL；281 个单测全绿（core 58 / paper 223） | 2026-11-29 |
+| PR CI（[#94](https://github.com/OrzMC/RealTime/pull/94)） | `verify`、`validate` pass；Paper + Folia 的 `smoke`/`cleanup-smoke`/`placeholderapi-smoke`/`update-smoke` 全部 pass | 2026-11-29 |
 | 真机/冒烟 | 待 CI 的 `smoke` 矩阵（Paper + Folia） | — |
 | 合并提交 | — | — |
 
