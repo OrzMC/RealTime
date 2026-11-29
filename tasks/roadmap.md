@@ -24,6 +24,8 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR18 | `device demo` teaching builds (schema v5) and safe slot edits | Complete — PR #41 (`ebeee56`), #40 (`27ecc01`) | PR17 |
 | PR19 | Redstone module on by default, stated module/limit state in logs, miss-proof warnings | Complete — PR #68 (`8bb951c`), #69 (`bf1558a`) | PR18 |
 | PR20 | Command surface v2: flat verbs, one command per clock, per-slot placement, tab completion and help | Complete — #70 (`5e91ab8`), #67 (`024c8c1`), #65 (`26f1cca`) | PR19 |
+| PR21 | Command feedback: one syntax source for help and usage errors, concrete missing-argument reports, spelling suggestions, permission-aware hints | In progress — [PR21 contract](PR21-command-feedback.md) | PR20 |
+| PR22 | Tab completion: fix option/coordinate progression, filter by permission, complete only unplaced slots, first `CommandCompletionTest` | Planned — [PR22 contract](PR22-command-completion.md) | PR21 |
 
 ## Milestones
 

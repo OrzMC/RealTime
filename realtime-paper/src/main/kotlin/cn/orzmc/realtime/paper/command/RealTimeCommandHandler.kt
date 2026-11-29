@@ -78,7 +78,7 @@ class RealTimeCommandHandler(
                         mapOf("verb" to invocation.verb, "replacement" to invocation.replacement),
                     ),
                 )
-            is Invocation.Invalid -> target.sendMessage(state.messages.render(invocation.key, invocation.placeholders))
+            is Invocation.Invalid -> target.sendMessage(renderInvalid(state, invocation))
         }
         return true
     }
@@ -120,7 +120,9 @@ class RealTimeCommandHandler(
         val administration = deviceAdministration ?: return
         val devices = administration.list()
         if (devices.isEmpty()) {
-            target.sendMessage(state.messages.render("command.overview.empty"))
+            // A viewer cannot create anything, so do not tell them to.
+            val key = if (target.hasPermission(EDIT_PERMISSION)) "command.overview.empty" else "command.overview.empty-viewer"
+            target.sendMessage(state.messages.render(key))
         } else {
             target.sendMessage(
                 state.messages.render("command.overview.header", mapOf("count" to devices.size.toString())),
@@ -189,7 +191,38 @@ class RealTimeCommandHandler(
             val key = if (output.unplaced) "command.device.output-unplaced" else "command.device.output"
             target.sendMessage(state.messages.render(key, placeholders))
         }
-        target.sendMessage(state.messages.render("command.device.hint", mapOf("name" to device.name)))
+        sendDeviceHint(target, state, device)
+    }
+
+    /**
+     * Offers only the actions the sender may actually run; a view-only player gets a
+     * sentence instead of four commands that all end in "no permission".
+     */
+    private fun sendDeviceHint(
+        target: CommandTarget,
+        state: RuntimeState,
+        device: RedstoneDevice,
+    ) {
+        val placeholders = mapOf("name" to device.name)
+        val actions =
+            buildList {
+                if (target.hasPermission(TOGGLE_PERMISSION)) {
+                    add(state.messages.render("command.device.hint-toggle", placeholders))
+                }
+                if (target.hasPermission(EDIT_PERMISSION)) {
+                    add(state.messages.render("command.device.hint-place", placeholders))
+                }
+                if (target.hasPermission(RETIRE_PERMISSION)) {
+                    add(state.messages.render("command.device.hint-remove", placeholders))
+                }
+            }
+        if (actions.isEmpty()) {
+            target.sendMessage(state.messages.render("command.device.hint-viewer"))
+            return
+        }
+        target.sendMessage(
+            state.messages.render("command.device.hint", mapOf("actions" to actions.joinToString(" &7· "))),
+        )
     }
 
     private fun createDevice(
@@ -213,7 +246,12 @@ class RealTimeCommandHandler(
         val outputs =
             runCatching { DeviceLayout.DEFAULT.outputs(spec.resolution, axis, origin.x, origin.y, origin.z) }
                 .getOrElse {
-                    target.sendMessage(state.messages.render("command.usage"))
+                    target.sendMessage(
+                        state.messages.render(
+                            "command.create.invalid-coordinate",
+                            mapOf("value" to "${origin.x} ${origin.y} ${origin.z}"),
+                        ),
+                    )
                     return
                 }
         val demoBlocks =
@@ -286,7 +324,10 @@ class RealTimeCommandHandler(
             onFailure = { exception ->
                 if (exception is DeviceIncompleteException) {
                     target.sendMessage(
-                        state.messages.render("command.toggle.incomplete", mapOf("count" to exception.unplaced.toString())),
+                        state.messages.render(
+                            "command.toggle.incomplete",
+                            mapOf("count" to exception.unplaced.toString(), "name" to device.name),
+                        ),
                     )
                 } else {
                     sendFailure(target, state, exception)
@@ -354,7 +395,7 @@ class RealTimeCommandHandler(
                 )
                 warnIfRedstoneDisabled(target, state)
             },
-            onFailure = { exception -> sendEditFailure(target, state, exception) },
+            onFailure = { exception -> sendEditFailure(target, state, exception, device.name) },
         )
     }
 
@@ -379,7 +420,9 @@ class RealTimeCommandHandler(
             onFailure = { exception ->
                 when (exception) {
                     is DeviceMustBeDisabledException ->
-                        target.sendMessage(state.messages.render("command.remove.must-disable"))
+                        target.sendMessage(
+                            state.messages.render("command.remove.must-disable", mapOf("name" to device.name)),
+                        )
                     is DeviceNotFoundException ->
                         target.sendMessage(
                             state.messages.render("command.remove.not-found", mapOf("name" to device.name)),
@@ -409,7 +452,6 @@ class RealTimeCommandHandler(
                 mapOf("enabled" to state.redstoneConfiguration.enabled.toString()),
             ),
         )
-        target.sendMessage(state.messages.render("command.status.header"))
         val diagnostics = deviceDiagnostics
         if (diagnostics == null) {
             target.sendMessage(state.messages.render("command.unavailable"))
@@ -671,7 +713,11 @@ class RealTimeCommandHandler(
         target: CommandTarget,
         state: RuntimeState,
     ) {
-        HELP_KEYS.forEach { key -> target.sendMessage(state.messages.render(key)) }
+        target.sendMessage(state.messages.render("command.help.header"))
+        HELP_LINES.forEach { (key, syntaxKey) ->
+            target.sendMessage(state.messages.render(key, mapOf("usage" to state.messages.render(syntaxKey))))
+        }
+        target.sendMessage(state.messages.render("command.help.footer"))
     }
 
     private fun reloadConfiguration(
@@ -692,6 +738,18 @@ class RealTimeCommandHandler(
         )
     }
 
+    /** Renders a parse error, resolving the verb's syntax line for the generic usage error. */
+    private fun renderInvalid(
+        state: RuntimeState,
+        invocation: Invocation.Invalid,
+    ): String {
+        val placeholders =
+            invocation.usageKey
+                ?.let { invocation.placeholders + ("usage" to state.messages.render(it)) }
+                ?: invocation.placeholders
+        return state.messages.render(invocation.key, placeholders)
+    }
+
     /** Resolves a clock by name; names are unique, so there is no ambiguity left. */
     private fun resolve(
         target: CommandTarget,
@@ -705,6 +763,16 @@ class RealTimeCommandHandler(
         target.sendMessage(
             state.messages.render(key, mapOf("name" to name, "count" to matches.size.toString())),
         )
+        if (matches.isEmpty()) {
+            // A typo reads like a clock name; offer the spelling it probably meant.
+            val suggestion = CommandSyntax.suggestVerbFor(name)
+            val syntaxKey = suggestion?.let { CommandSyntax.SYNTAX_KEYS[it] }
+            if (syntaxKey != null) {
+                target.sendMessage(
+                    state.messages.render("command.not-found-hint", mapOf("usage" to state.messages.render(syntaxKey))),
+                )
+            }
+        }
         return null
     }
 
@@ -737,6 +805,7 @@ class RealTimeCommandHandler(
         target: CommandTarget,
         state: RuntimeState,
         exception: Throwable,
+        name: String? = null,
     ) {
         val message =
             when (exception) {
@@ -768,7 +837,10 @@ class RealTimeCommandHandler(
                         mapOf("bit" to exception.bitIndex.toString(), "max" to exception.maxIndex.toString()),
                     )
                 is DeviceMustBeDisabledException ->
-                    state.messages.render("command.place.must-disable")
+                    state.messages.render(
+                        "command.place.must-disable",
+                        name?.let { mapOf("name" to it) }.orEmpty(),
+                    )
                 is DeviceNotFoundException ->
                     state.messages.render("command.not-found", mapOf("name" to exception.message.orEmpty()))
                 else ->
@@ -834,20 +906,18 @@ class RealTimeCommandHandler(
         const val ADMIN_PERMISSION = "realtime.admin"
         const val UPDATE_PERMISSION = "realtime.update"
 
-        private val HELP_KEYS =
+        private val HELP_LINES =
             listOf(
-                "command.help.header",
-                "command.help.time",
-                "command.help.device",
-                "command.help.create",
-                "command.help.toggle",
-                "command.help.place",
-                "command.help.remove",
-                "command.help.status",
-                "command.help.cleanup",
-                "command.help.update",
-                "command.help.reload",
-                "command.help.footer",
+                "command.help.time" to CommandSyntax.OVERVIEW_SYNTAX_KEY,
+                "command.help.device" to CommandSyntax.DEVICE_SYNTAX_KEY,
+                "command.help.create" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CREATE),
+                "command.help.toggle" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.ON),
+                "command.help.place" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.PLACE),
+                "command.help.remove" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.REMOVE),
+                "command.help.status" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.STATUS),
+                "command.help.cleanup" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CLEANUP),
+                "command.help.update" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.UPDATE),
+                "command.help.reload" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.RELOAD),
             )
     }
 }
