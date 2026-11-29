@@ -44,8 +44,10 @@ class RealTimeConfigurationLoader {
             throw ConfigurationException("$ROOT_CONFIG: time.locale must include a language")
         }
 
+        // `modules/command.yml` only carries the time format now: the old `enabled`
+        // switch hid the overview and nothing else, so it was removed instead of
+        // pretending to turn the command module off.
         val command = loadYaml(File(dataFolder, COMMAND_CONFIG), COMMAND_CONFIG)
-        val commandEnabled = requiredBoolean(command, "enabled", COMMAND_CONFIG)
         val commandFormat = requiredString(command, "format", COMMAND_CONFIG)
         try {
             DateTimeFormatter.ofPattern(commandFormat, locale)
@@ -70,7 +72,6 @@ class RealTimeConfigurationLoader {
             zoneId = zoneId,
             locale = locale,
             debugLogging = debugLogging,
-            commandEnabled = commandEnabled,
             commandFormat = commandFormat,
             messages = messages,
         )
@@ -234,6 +235,9 @@ class RealTimeConfigurationLoader {
                 "command.place.invalid-slot" to "{prefix}&c槽位号无效：&f{value}",
                 "command.place.invalid-coordinates" to "{prefix}&c坐标无效：&f{value}",
                 "command.place.world-mismatch" to "{prefix}&c这台钟在世界 &f{world}&c，你当前在 &f{current}&c。",
+                "command.place.auto-disabled" to "{prefix}&7这台钟原来是开着的，已先关机再摆位。",
+                "command.place.display-cleared" to
+                    "{prefix}&7原来的展示方块（比较器/红石线/灯）已撤掉：既然在手工摆位，展示就不跟着走了。",
                 "command.place.must-disable" to
                     "{prefix}&c先关机再摆位（开着的钟会一直写旧槽位）：&f/rtime off {name}",
                 "command.place.index" to "{prefix}&c槽位超出范围（0–{max}）：&f{bit}",

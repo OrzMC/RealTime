@@ -50,4 +50,14 @@ interface DevicePlacement {
         previous: DeviceOutput? = null,
         facing: BlockFace? = null,
     )
+
+    /**
+     * Removes the display blocks a `create` built for this clock and forgets them.
+     *
+     * Moving a slot means the layout is now hand-made, so the teaching display
+     * (comparator / dust / lamp) would otherwise be rebuilt at the old coordinates
+     * on every `on` and keep reserving them. Called before the slot moves, so the
+     * blocks are still on record and can be cleared in the world.
+     */
+    fun clearDisplay(deviceId: UUID) = Unit
 }

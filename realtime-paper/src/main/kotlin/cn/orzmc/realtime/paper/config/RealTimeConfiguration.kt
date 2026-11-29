@@ -8,7 +8,6 @@ data class RealTimeConfiguration(
     val zoneId: ZoneId,
     val locale: Locale,
     val debugLogging: Boolean,
-    val commandEnabled: Boolean,
     val commandFormat: String,
     val messages: Map<String, String>,
 )

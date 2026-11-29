@@ -4,6 +4,20 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 修复（线上反馈）
+
+- **`on` 不再在旧位置重建展示方块**：比较器/红石线/灯是 `create` 铺的"教学布局"。以前手工 `place` 挪走讲台后，
+  每次 `on` 仍会在**旧坐标**重建（`off` 又消失），而且那批坐标一直被算作"已占用"——于是明明是空气也报
+  "这个位置已经被占用"。现在第一次手工摆位就会把展示方块撤掉并忘掉那批坐标。
+- **`place` / `at` 的原点改成"准星方块外侧的空中那格"**：对着地面建钟/摆讲台不会再埋进地板；什么都没对着时
+  用**站着的那格**（不再是脚下那块地板）。以前还可能提示"讲台已立起"但实际因为目标不是空气而没立起来。
+- **开着的钟 `place` 会先自动关机**（与 `remove` 一致），少一次"先关机再摆位"的报错。
+- **Tab 补全在坐标位置提示 `~`**：`/rtime place clock 1 <TAB>`、`/rtime create clock at <TAB>` 会出现 `~`，
+  和 `setblock` 的手感一致。
+- **移除 `modules/command.yml` 的 `enabled`**：它此前只隐藏 `/rtime` 概览、其他动词照常执行，是个陷阱。
+  `config.yml → general.enabled: false` 现在是唯一的只读开关：写世界的命令统一回"处于只读模式"，
+  查询与占位符照常。
+
 ### 变更（命令更顺手）
 
 - **`/rtime remove` 会先自动关机**：开着的钟不再先被拒绝一次，插件按 `off` → `remove` 的顺序执行
@@ -52,7 +66,10 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ### 安装与升级须知（Unreleased）
 
-- **没有破坏性变更**，配置与数据格式不变，不需要迁移。
+- **一个配置项被移除**：`modules/command.yml → enabled` 不再读取（文件里留着也不会报错）。它此前的唯一效果是
+  隐藏 `/rtime` 概览，其他命令照常执行；需要只读模式请用 `config.yml → general.enabled: false`，
+  需要控制谁能用命令请用 `realtime.command` / `realtime.device.*` 权限。
+- 数据格式不变，不需要迁移。
 - 行为变化三条（均向上兼容）：`remove` 自动先关机、坐标支持 `~`、清理任务 ID 支持短前缀
   （旧的完整 UUID 写法继续有效）。
 - `messages.yml` 新增的键都是可选键（缺失时回退内置默认），**老配置文件不需要迁移**；

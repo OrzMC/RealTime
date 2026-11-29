@@ -24,7 +24,6 @@ class RealTimeConfigurationLoaderTest {
         assertEquals(true, configuration.generalEnabled)
         assertEquals(ZoneId.of("Asia/Shanghai"), configuration.zoneId)
         assertEquals(Locale.forLanguageTag("zh-CN"), configuration.locale)
-        assertEquals(true, configuration.commandEnabled)
         assertEquals("uuuu-MM-dd HH:mm:ss XXX", configuration.commandFormat)
         assertEquals("{prefix}clocks {count}", configuration.messages["command.overview.header"])
         assertEquals("{prefix}devices {configured} enabled {enabled} outputs {outputs}", configuration.messages["command.status.devices"])
@@ -148,7 +147,6 @@ class RealTimeConfigurationLoaderTest {
         Files.writeString(
             temporaryDirectory.resolve("modules/command.yml"),
             """
-            enabled: true
             format: '$format'
             """.trimIndent(),
         )

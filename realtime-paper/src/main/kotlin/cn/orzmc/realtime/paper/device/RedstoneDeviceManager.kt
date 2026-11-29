@@ -552,6 +552,25 @@ class RedstoneDeviceManager(
         requestRefresh()
     }
 
+    override fun clearDisplay(deviceId: UUID) {
+        val state = stateProvider()
+        val device = state.devices.firstOrNull { it.id == deviceId } ?: return
+        if (device.demoBlocks.isEmpty()) return
+        val world = server.getWorld(device.worldName) ?: return
+        device.demoBlocks
+            .groupBy { (it.x shr 4) to (it.z shr 4) }
+            .forEach { (chunk, blocks) ->
+                val anchor = blocks.first()
+                val location = Location(world, anchor.x.toDouble(), anchor.y.toDouble(), anchor.z.toDouble())
+                scheduler.runRegion(location) { target ->
+                    val targetWorld = target.world ?: return@runRegion
+                    if (!targetWorld.isChunkLoaded(chunk.first, chunk.second)) return@runRegion
+                    blocks.forEach { block -> applyDemoBlock(targetWorld, device, block, present = false) }
+                }
+            }
+        demoState[deviceId] = false
+    }
+
     private fun runAt(
         world: World,
         slot: DeviceOutput,

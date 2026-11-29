@@ -1,5 +1,6 @@
 package cn.orzmc.realtime.paper.device
 
+import cn.orzmc.realtime.core.device.DemoBlock
 import cn.orzmc.realtime.core.device.DeviceOutput
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
@@ -350,6 +351,35 @@ class DeviceAdministrationServiceTest {
     }
 
     @Test
+    fun movingASlotDropsTheTeachingDisplay() {
+        val decorated =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "lobby",
+                worldName = "world",
+                enabled = false,
+                outputs = (0 until 6).map { DeviceOutput(it, 100 + it * 2, 64, 0) },
+                demoBlocks = listOf(DemoBlock(101, 64, 1, "minecraft:redstone_lamp")),
+            )
+        var active = state(listOf(decorated))
+        val service =
+            DeviceAdministrationService(
+                stateLock = Any(),
+                stateProvider = { active },
+                persistDevices = { active = active.copy(devices = it) },
+                replaceState = { active = it },
+                requestRefresh = {},
+            )
+
+        val moved = service.setOutput(decorated.id, 0, 40, 64, 40)
+
+        // The display belonged to the layout `create` built; after a hand placement
+        // it would otherwise be rebuilt at the old coordinates on every enable.
+        assertEquals(emptyList<DemoBlock>(), moved.demoBlocks)
+        assertEquals(emptyList<DemoBlock>(), active.devices.single().demoBlocks)
+    }
+
+    @Test
     fun setOutputRequiresADisabledDevice() {
         var active = state(listOf(device(enabled = true)))
         val service =
@@ -469,7 +499,6 @@ class DeviceAdministrationServiceTest {
                 zoneId = ZoneId.of("Asia/Shanghai"),
                 locale = Locale.forLanguageTag("zh-CN"),
                 debugLogging = false,
-                commandEnabled = true,
                 commandFormat = "uuuu-MM-dd HH:mm:ss XXX",
                 messages = emptyMap(),
             )

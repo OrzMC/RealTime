@@ -62,6 +62,8 @@ command:
     invalid-slot: '{prefix}&c槽位号无效：&f{value}'
     invalid-coordinates: '{prefix}&c坐标无效：&f{value}'
     world-mismatch: '{prefix}&c这台钟在世界 &f{world}&c，你当前在 &f{current}&c。'
+    auto-disabled: '{prefix}&7这台钟原来是开着的，已先关机再摆位。'
+    display-cleared: '{prefix}&7原来的展示方块（比较器/红石线/灯）已撤掉：既然在手工摆位，展示就不跟着走了。'
     must-disable: '{prefix}&c先关机再摆位（开着的钟会一直写旧槽位）：&f/rtime off {name}'
     index: '{prefix}&c槽位超出范围（0–{max}）：&f{bit}'
   toggle:
@@ -130,5 +132,5 @@ command:
   unavailable: '{prefix}&c设备管理服务当前不可用。'
   error: '{prefix}&c设备操作失败：&f{reason}'
   no-permission: '{prefix}&c你没有权限执行此操作。'
-  disabled: '{prefix}&cRealTime 或命令模块当前已禁用。'
+  disabled: '{prefix}&cRealTime 处于只读模式（&fconfig.yml → general.enabled: false&c）：不会建钟、开关机、摆位、拆除，也不处理清理队列；查询与占位符照常。'
   usage: '{prefix}&f用法：&e{usage}'
