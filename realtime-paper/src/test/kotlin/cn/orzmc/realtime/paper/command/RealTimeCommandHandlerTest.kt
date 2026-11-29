@@ -495,6 +495,85 @@ class RealTimeCommandHandlerTest {
     }
 
     @Test
+    fun `help only lists what the sender may run`() {
+        val target = target(VIEW)
+        val handler = handler()
+
+        handler.execute(target, arrayOf("help"))
+
+        val page = target.messages.joinToString("\n")
+        assertTrue(page.contains("/rtime <钟名>"), page)
+        assertTrue(page.contains("/rtime status"), page)
+        assertTrue(!page.contains("/rtime create"), page)
+        assertTrue(!page.contains("/rtime reload"), page)
+    }
+
+    @Test
+    fun `help verb explains one verb with its gotchas`() {
+        val target = target(VIEW, EDIT)
+        val handler = handler()
+
+        handler.execute(target, arrayOf("help", "place"))
+
+        val page = target.messages.joinToString("\n")
+        assertTrue(page.contains("/rtime place <钟名> <槽位> [x y z]"), page)
+        assertTrue(page.contains("手工摆位后这台钟不再有展示方块"), page)
+    }
+
+    @Test
+    fun `help verb needs the permission of that verb`() {
+        val target = target(VIEW)
+        val handler = handler()
+
+        handler.execute(target, arrayOf("help", "reload"))
+
+        assertTrue(target.messages.single().contains("没有权限"), target.messages.toString())
+    }
+
+    @Test
+    fun `help for an unknown verb names it instead of dumping the page`() {
+        val target = target(VIEW)
+        val handler = handler()
+
+        handler.execute(target, arrayOf("help", "all"))
+
+        assertTrue(target.messages.single().contains("没有这个动词"), target.messages.toString())
+    }
+
+    @Test
+    fun `the next step for an unplaced slot can be clicked`() {
+        val manual =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "lobby",
+                worldName = "world",
+                enabled = false,
+                outputs = (0 until 6).map { DeviceOutput(it, 0, 0, 0, unplaced = true) },
+            )
+        val administration = RecordingDeviceAdministration(listOf(manual))
+        val target = target(VIEW, EDIT)
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("lobby"))
+
+        val clicks = target.components.mapNotNull { it.clickEvent() }
+        assertTrue(
+            clicks.contains(
+                net.kyori.adventure.text.event.ClickEvent
+                    .suggestCommand("/rtime place lobby 0"),
+            ),
+            clicks.toString(),
+        )
+        assertTrue(
+            clicks.contains(
+                net.kyori.adventure.text.event.ClickEvent
+                    .suggestCommand("/rtime place lobby 5"),
+            ),
+            clicks.toString(),
+        )
+    }
+
+    @Test
     fun `help lists the whole surface in one page`() {
         val target = target(VIEW, EDIT, TOGGLE, RETIRE, ADMIN)
         val handler = handler()
@@ -898,6 +977,7 @@ class RealTimeCommandHandlerTest {
         override val actorId: UUID? = null
 
         val messages = mutableListOf<String>()
+        val components = mutableListOf<net.kyori.adventure.text.Component>()
 
         override fun hasPermission(permission: String): Boolean =
             permission in permissions ||
@@ -907,6 +987,14 @@ class RealTimeCommandHandlerTest {
 
         override fun sendMessage(message: String) {
             messages += message
+        }
+
+        override fun sendMessage(message: net.kyori.adventure.text.Component) {
+            components += message
+            messages +=
+                net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+                    .legacySection()
+                    .serialize(message)
         }
     }
 

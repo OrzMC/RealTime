@@ -79,6 +79,7 @@ class RealTimeCommandHandler(
             is Invocation.Cleanup -> showCleanup(target, state, invocation.action)
             is Invocation.Update -> runUpdate(target, state, invocation.action)
             Invocation.Help -> showHelp(target, state)
+            is Invocation.HelpVerb -> showHelpVerb(target, state, invocation.verb)
             Invocation.Reload -> reloadConfiguration(target, state)
             is Invocation.Removed ->
                 target.sendMessage(
@@ -141,8 +142,11 @@ class RealTimeCommandHandler(
         val devices = administration.list()
         if (devices.isEmpty()) {
             // A viewer cannot create anything, so do not tell them to.
-            val key = if (target.hasPermission(EDIT_PERMISSION)) "command.overview.empty" else "command.overview.empty-viewer"
-            target.sendMessage(state.messages.render(key))
+            if (target.hasPermission(EDIT_PERMISSION)) {
+                sendClickable(target, state, "command.overview.empty", suggest = "/rtime create ")
+            } else {
+                target.sendMessage(state.messages.render("command.overview.empty-viewer"))
+            }
         } else {
             target.sendMessage(
                 state.messages.render("command.overview.header", mapOf("count" to devices.size.toString())),
@@ -208,8 +212,17 @@ class RealTimeCommandHandler(
                     "z" to output.z.toString(),
                     "name" to device.name,
                 )
-            val key = if (output.unplaced) "command.device.output-unplaced" else "command.device.output"
-            target.sendMessage(state.messages.render(key, placeholders))
+            if (output.unplaced) {
+                sendClickable(
+                    target,
+                    state,
+                    "command.device.output-unplaced",
+                    placeholders,
+                    suggest = "/rtime place ${device.name} ${output.bitIndex}",
+                )
+            } else {
+                target.sendMessage(state.messages.render("command.device.output", placeholders))
+            }
         }
         sendDeviceHint(target, state, device)
     }
@@ -227,22 +240,35 @@ class RealTimeCommandHandler(
         val actions =
             buildList {
                 if (target.hasPermission(TOGGLE_PERMISSION)) {
-                    add(state.messages.render("command.device.hint-toggle", placeholders))
+                    add(Triple("command.device.hint-toggle", "/rtime on ${device.name}", placeholders))
                 }
                 if (target.hasPermission(EDIT_PERMISSION)) {
-                    add(state.messages.render("command.device.hint-place", placeholders))
+                    add(Triple("command.device.hint-place", "/rtime place ${device.name} ", placeholders))
                 }
                 if (target.hasPermission(RETIRE_PERMISSION)) {
-                    add(state.messages.render("command.device.hint-remove", placeholders))
+                    add(Triple("command.device.hint-remove", "/rtime remove ${device.name}", placeholders))
                 }
             }
         if (actions.isEmpty()) {
             target.sendMessage(state.messages.render("command.device.hint-viewer"))
             return
         }
-        target.sendMessage(
-            state.messages.render("command.device.hint", mapOf("actions" to actions.joinToString(" &7· "))),
-        )
+        // Each action is its own clickable component so a player can fill in any one
+        // of them; the separator stays plain text.
+        var line = state.messages.component("command.device.hint")
+        actions.forEachIndexed { index, (key, command, values) ->
+            if (index >
+                0
+            ) {
+                line =
+                    line.append(
+                        net.kyori.adventure.text.Component
+                            .text(" · ", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY),
+                    )
+            }
+            line = line.append(state.messages.renderComponent(key, values, suggest = command))
+        }
+        target.sendMessage(line)
     }
 
     private fun createDevice(
@@ -312,11 +338,12 @@ class RealTimeCommandHandler(
                     ),
                 )
                 if (spec.mode == CreateMode.MANUAL) {
-                    target.sendMessage(
-                        state.messages.render(
-                            "command.create.manual-hint",
-                            mapOf("name" to device.name, "max" to (device.outputCount - 1).toString()),
-                        ),
+                    sendClickable(
+                        target,
+                        state,
+                        "command.create.manual-hint",
+                        mapOf("name" to device.name, "max" to (device.outputCount - 1).toString()),
+                        suggest = "/rtime place ${device.name} 0",
                     )
                 }
                 warnIfRedstoneDisabled(target, state)
@@ -345,11 +372,13 @@ class RealTimeCommandHandler(
             },
             onFailure = { exception ->
                 if (exception is DeviceIncompleteException) {
-                    target.sendMessage(
-                        state.messages.render(
-                            "command.toggle.incomplete",
-                            mapOf("count" to exception.unplaced.toString(), "name" to device.name),
-                        ),
+                    val nextSlot = device.outputs.filter { it.unplaced }.minOfOrNull { it.bitIndex }
+                    sendClickable(
+                        target,
+                        state,
+                        "command.toggle.incomplete",
+                        mapOf("count" to exception.unplaced.toString(), "name" to device.name),
+                        suggest = nextSlot?.let { "/rtime place ${device.name} $it" },
                     )
                 } else {
                     sendFailure(target, state, exception)
@@ -603,6 +632,22 @@ class RealTimeCommandHandler(
         state: RuntimeState,
         outcome: UpdateOutcome,
     ) {
+        val status = (outcome as? UpdateOutcome.Checked)?.status
+        if (status is UpdateStatus.Available) {
+            // The offered build is the one line where the next step is obvious.
+            sendClickable(
+                target,
+                state,
+                "command.update.available",
+                mapOf(
+                    "version" to status.manifest.version.normalized(),
+                    "current" to pluginVersion,
+                    "source" to status.manifest.source.configValue,
+                ),
+                suggest = "/rtime update download",
+            )
+            return
+        }
         val message =
             when (outcome) {
                 is UpdateOutcome.Checked -> renderUpdateStatus(state, outcome.status)
@@ -672,25 +717,26 @@ class RealTimeCommandHandler(
                     state.messages.render("command.cleanup.header", mapOf("count" to jobs.size.toString())),
                 )
                 jobs.forEach { job ->
-                    target.sendMessage(
-                        state.messages.render(
-                            "command.cleanup.item",
-                            mapOf(
-                                "name" to job.deviceName,
-                                "id" to shortId(job.id),
-                                "world" to job.worldName,
-                                "pending" to
-                                    (
-                                        job.outputs.count { it.status == DeviceCleanupStatus.PENDING } +
-                                            job.display.count { it.status == DeviceCleanupStatus.PENDING }
-                                    ).toString(),
-                                "attention" to
-                                    (
-                                        job.outputs.count { it.status == DeviceCleanupStatus.NEEDS_ATTENTION } +
-                                            job.display.count { it.status == DeviceCleanupStatus.NEEDS_ATTENTION }
-                                    ).toString(),
-                            ),
+                    sendClickable(
+                        target,
+                        state,
+                        "command.cleanup.item",
+                        mapOf(
+                            "name" to job.deviceName,
+                            "id" to shortId(job.id),
+                            "world" to job.worldName,
+                            "pending" to
+                                (
+                                    job.outputs.count { it.status == DeviceCleanupStatus.PENDING } +
+                                        job.display.count { it.status == DeviceCleanupStatus.PENDING }
+                                ).toString(),
+                            "attention" to
+                                (
+                                    job.outputs.count { it.status == DeviceCleanupStatus.NEEDS_ATTENTION } +
+                                        job.display.count { it.status == DeviceCleanupStatus.NEEDS_ATTENTION }
+                                ).toString(),
                         ),
+                        suggest = "/rtime cleanup dismiss ${shortId(job.id)}",
                     )
                 }
             }
@@ -762,15 +808,45 @@ class RealTimeCommandHandler(
         )
     }
 
+    /** One page, filtered to the verbs this sender may actually run. */
     private fun showHelp(
         target: CommandTarget,
         state: RuntimeState,
     ) {
         target.sendMessage(state.messages.render("command.help.header"))
-        HELP_LINES.forEach { (key, syntaxKey) ->
-            target.sendMessage(state.messages.render(key, mapOf("usage" to state.messages.render(syntaxKey))))
-        }
+        HELP_ENTRIES
+            .filter { entry -> target.hasPermission(entry.permission) }
+            .forEach { entry -> target.sendMessage(renderHelpLine(state, entry)) }
         target.sendMessage(state.messages.render("command.help.footer"))
+    }
+
+    /** `/rtime help <verb>`: the syntax, the description and the gotchas of one verb. */
+    private fun showHelpVerb(
+        target: CommandTarget,
+        state: RuntimeState,
+        verb: String,
+    ) {
+        val entry = HELP_BY_VERB[verb] ?: return showHelp(target, state)
+        if (!target.hasPermission(entry.permission)) return sendNoPermission(target, state)
+        target.sendMessage(state.messages.render("command.help.header"))
+        target.sendMessage(renderHelpLine(state, entry))
+        state.messages.optional("${entry.key}-note")?.let { note -> target.sendMessage(note) }
+        target.sendMessage(state.messages.render("command.help.footer"))
+    }
+
+    private fun renderHelpLine(
+        state: RuntimeState,
+        entry: HelpEntry,
+    ): String = state.messages.render(entry.key, mapOf("usage" to state.messages.render(entry.syntaxKey)))
+
+    private fun sendClickable(
+        target: CommandTarget,
+        state: RuntimeState,
+        key: String,
+        placeholders: Map<String, String> = emptyMap(),
+        suggest: String? = null,
+    ) {
+        target.sendMessage(state.messages.renderComponent(key, placeholders, suggest))
     }
 
     private fun reloadConfiguration(
@@ -900,8 +976,12 @@ class RealTimeCommandHandler(
             val suggestion = CommandSyntax.suggestVerbFor(name)
             val syntaxKey = suggestion?.let { CommandSyntax.SYNTAX_KEYS[it] }
             if (syntaxKey != null) {
-                target.sendMessage(
-                    state.messages.render("command.not-found-hint", mapOf("usage" to state.messages.render(syntaxKey))),
+                sendClickable(
+                    target,
+                    state,
+                    "command.not-found-hint",
+                    mapOf("usage" to state.messages.render(syntaxKey)),
+                    suggest = "/rtime $suggestion ",
                 )
             }
         }
@@ -1041,18 +1121,71 @@ class RealTimeCommandHandler(
         /** How much of a cleanup job id is shown (and accepted) as a short reference. */
         const val SHORT_ID_LENGTH = 8
 
-        private val HELP_LINES =
+        /**
+         * The help page: one entry per line, filtered by the permission the command
+         * itself checks, so a reader never sees a verb they cannot run.
+         */
+        private val HELP_ENTRIES =
             listOf(
-                "command.help.time" to CommandSyntax.OVERVIEW_SYNTAX_KEY,
-                "command.help.device" to CommandSyntax.DEVICE_SYNTAX_KEY,
-                "command.help.create" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CREATE),
-                "command.help.toggle" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.ON),
-                "command.help.place" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.PLACE),
-                "command.help.remove" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.REMOVE),
-                "command.help.status" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.STATUS),
-                "command.help.cleanup" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CLEANUP),
-                "command.help.update" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.UPDATE),
-                "command.help.reload" to CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.RELOAD),
+                HelpEntry("command.help.time", CommandSyntax.OVERVIEW_SYNTAX_KEY, COMMAND_PERMISSION),
+                HelpEntry("command.help.device", CommandSyntax.DEVICE_SYNTAX_KEY, VIEW_PERMISSION),
+                HelpEntry(
+                    "command.help.create",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CREATE),
+                    EDIT_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.toggle",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.ON),
+                    TOGGLE_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.place",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.PLACE),
+                    EDIT_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.remove",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.REMOVE),
+                    RETIRE_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.status",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.STATUS),
+                    VIEW_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.cleanup",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CLEANUP),
+                    VIEW_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.update",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.UPDATE),
+                    UPDATE_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.reload",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.RELOAD),
+                    ADMIN_PERMISSION,
+                ),
             )
+
+        /** `on` and `off` share one line; every other verb maps to its own entry. */
+        private val HELP_BY_VERB: Map<String, HelpEntry> =
+            HELP_ENTRIES
+                .filter { it.key != "command.help.time" && it.key != "command.help.device" }
+                .flatMap { entry ->
+                    when (entry.key) {
+                        "command.help.toggle" -> listOf(CommandSyntax.ON to entry, CommandSyntax.OFF to entry)
+                        else -> listOf(entry.key.substringAfterLast('.') to entry)
+                    }
+                }.toMap()
+
+        private data class HelpEntry(
+            val key: String,
+            val syntaxKey: String,
+            val permission: String,
+        )
     }
 }

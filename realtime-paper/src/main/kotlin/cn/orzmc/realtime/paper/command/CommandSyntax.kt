@@ -117,6 +117,11 @@ object CommandSyntax {
 
         data object Help : Invocation
 
+        /** `/rtime help <verb>`: one verb in detail, including its gotchas. */
+        data class HelpVerb(
+            val verb: String,
+        ) : Invocation
+
         data object Reload : Invocation
 
         /** A verb from an older version; [replacement] says what to type instead. */
@@ -216,6 +221,11 @@ object CommandSyntax {
         ) : CleanupAction
     }
 
+    /** Clock names appear in chat, tab completion and the device file. */
+    const val MAX_NAME_LENGTH: Int = 24
+
+    private const val INVALID_NAME_CHARS = "&§{}" + " 	"
+
     /** Shortest accepted cleanup-job prefix, in hex digits (dashes are ignored). */
     const val CLEANUP_REFERENCE_MIN_LENGTH: Int = 4
 
@@ -250,7 +260,7 @@ object CommandSyntax {
             STATUS -> if (rest.isEmpty()) Invocation.Status else usage(STATUS)
             CLEANUP -> parseCleanup(rest)
             UPDATE -> parseUpdate(rest)
-            HELP -> if (rest.isEmpty()) Invocation.Help else usage(HELP)
+            HELP -> parseHelp(rest)
             RELOAD -> if (rest.isEmpty()) Invocation.Reload else usage(RELOAD)
             // Anything else is a clock name: `/rtime lobby` reads one clock.
             else -> Invocation.ShowDevice(args[0])
@@ -261,6 +271,21 @@ object CommandSyntax {
         verb: String,
         rest: List<String>,
     ): Invocation = parseName(verb, rest) { name -> Invocation.Toggle(name, verb == ON) }
+
+    /**
+     * `/rtime help` lists everything, `/rtime help <verb>` explains one verb.
+     *
+     * A verb that was removed still explains its replacement; an unknown word gets
+     * the usual "did you mean" suggestion through [suggestVerbFor].
+     */
+    private fun parseHelp(rest: List<String>): Invocation {
+        val token = rest.firstOrNull() ?: return Invocation.Help
+        if (rest.size != 1) return usage(HELP)
+        val verb = token.lowercase(Locale.ROOT)
+        REMOVED_VERBS[verb]?.let { replacement -> return Invocation.Removed(verb, replacement) }
+        if (verb in VERBS) return Invocation.HelpVerb(verb)
+        return Invocation.Invalid("command.help.unknown", mapOf("verb" to token), usageKey = SYNTAX_KEYS[HELP])
+    }
 
     private fun parseName(
         verb: String,
@@ -275,6 +300,11 @@ object CommandSyntax {
         val name = rest.firstOrNull() ?: return usage(CREATE)
         if (name.lowercase(Locale.ROOT) in RESERVED_NAMES) {
             return Invocation.Invalid("command.create.reserved-name", mapOf("name" to name))
+        }
+        // Names are rendered in chat and in messages.yml placeholders, so formatting
+        // codes (`&`, `§`) and placeholder braces are refused instead of escaped.
+        if (name.length > MAX_NAME_LENGTH || name.any { it in INVALID_NAME_CHARS }) {
+            return Invocation.Invalid("command.create.invalid-name", mapOf("name" to name))
         }
         var resolution: OutputResolution? = null
         var mode = CreateMode.DISPLAY
