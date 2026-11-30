@@ -32,7 +32,7 @@ Root config owns global enabled state, timezone, locale, and logging. Optional f
 
 ## Current state
 
-All planned stages (PR1–PR26) are merged and `v0.10.0` is released; `main` is on `0.11.0-SNAPSHOT`.
+All planned stages (PR1–PR26) are merged and `v0.11.0` is released; `main` is on `0.12.0-SNAPSHOT`.
 Behaviour that exists today:
 
 - **Time service**: `RealTimeService` / `ClockRealTimeService` with an injected `Clock`, explicit `ZoneId` and

@@ -197,7 +197,10 @@ MODRINTH_TOKEN="$(cat ~/modrinth.token)" scripts/platform-audit.sh
 Hangar 部分不需要任何凭据（公开 API 就能读）；Modrinth 的项目在 draft / 审核中时，令牌没有 `READ_PROJECT` 就读不到，
 脚本会如实报 `cannot read the project` 而不是假装通过 —— 这时要么临时勾上 `READ_PROJECT` 再跑，要么以项目页截图为准。
 
-**2026-11-29 审计结果**（Hangar `OrzMC/RealTime` + Modrinth `pRGtDpaD`，对应 `v0.10.0`）：
+**2026-11-30 审计结果**（Hangar `OrzMC/RealTime` + Modrinth `pRGtDpaD`，对应 `v0.11.0`）：`platform-audit.sh` 全绿，
+Hangar `0.11.0` 的频道/`26.3`/sha256 与 GitHub Release 一致；审计还覆盖 0.5.0–0.10.0 的 sha256。
+
+上一轮（2026-11-29，对应 `v0.10.0`）：
 
 Modrinth（`status: processing` / `requested_status: approved`，2026-11-23 提交审核、至今未公开）：
 
@@ -228,7 +231,8 @@ Hangar：
 | 一句话简介 | 112 字符，与本文逐字一致 | ✅ |
 | 长描述（`mainPageContent`） | 4,555 字符（`scripts/hangar-page.sh` 写入并已核对） | ✅ |
 | `0.10.0` 资产 | 频道 `Release`、`PAPER 26.3`、2,382,718 B、sha256 `81f03b48…`（与 GitHub Release 一致） | ✅ |
-| 版本描述 | `0.4.0` = `MVP Version`；`0.5.0`–`0.10.0` 全空 | ⚠️ 只能网页改（见「版本页文案」） |
+| `0.11.0` 资产 | 频道 `Release`、`PAPER 26.3`、2,385,499 B、sha256 `706479f5…`（与 GitHub Release 一致） | ✅ |
+| 版本描述 | `0.11.0` **首次自动带上**（1,306 字符，即 GitHub Release 说明）；`0.4.0` = `MVP Version`、`0.5.0`–`0.10.0` 空（按维护者决定不再补） | ✅（见「版本页文案」） |
 
 Modrinth 项目此时仍在 Under Review：令牌能读项目本体（简介/长描述/分类/链接/loader），
 但版本对象对它也是 404，所以"上传的 jar 是否与 GitHub Release 一致"要等项目公开后再跑一次审计。
