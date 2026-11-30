@@ -4,17 +4,34 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### 升级须知
+
+- **只换 jar 就能升级，不用再动 `messages.yml`**：0.10.0 曾建议把 `messages.yml` 换成新默认值。从 0.11.0 起不需要——
+  启动时会把"形状已经对不上"的键自动换成内置默认文案，形状正确（含自定义）的键原样保留，被迁移的键会写进启动日志。
+  已经升到 0.10.0 但没换 `messages.yml` 的实例（表现为 `/rtime <钟名>` 操作行重复半空、缺参提示还是旧 `/rtime help`），
+  升到 0.11.0 会自动修正。
+- 数据格式不变（schema v7），没有新增或移除配置项，无需二次重启，也不需要重建钟或清理任务。
+- 首次启动会在日志里看到 `RealTime migrated N message key(s) to the 0.10.0 shape`；想保留旧文案，改完 `messages.yml` 后
+  `/rtime reload` 即可（迁移不会写回文件）。
+
 ### 修复
+
+- **从 0.9.0 升级不再需要手动换 `messages.yml`**：加载器只替换形状不匹配的键——
+  `command.usage` 与 `command.help.*` 缺 `{usage}`、`command.device.hint` 仍带 `{name}`/`{actions}`、
+  `command.toggle.incomplete` / `command.place.must-disable` / `command.remove.must-disable` 仍写 `<名字>`。
+  这修掉"只换 jar"升级后操作行重复且半空、缺参提示指向旧帮助、帮助页仍是旧语法的问题。
+
+### 内部（发布与文档，不影响服内行为）
 
 - **Hangar 版本描述自动化**：发布时把发布说明（与 GitHub Release 同一份文本）作为 Hangar 的版本描述发送——
   工作流传 `-PhangarChangelogFile=dist/release-notes.md`，构建脚本经 publish 插件的 `changelog` 字段提交，
-  超过 2,000 字符按整行截断；手动发布回退到 `CHANGELOG.md` 对应版本段。此前 `0.5.0`–`0.10.0` 的版本页都是
-  `No description provided`（构建脚本没设置该字段）；历史版本不再补，从下一次发布起自动带上。
-- **从 0.9.0 升级不再需要手动换 `messages.yml`**：加载器会把"形状已经不匹配"的键替换成内置默认——
-  `command.usage` 与 `command.help.*` 缺 `{usage}`、`command.device.hint` 仍带 `{name}`/`{actions}`、
-  `command.toggle.incomplete` / `command.place.must-disable` / `command.remove.must-disable` 仍写 `<名字>`。
-  形状正确（包括自定义文案）的键原样保留，启动日志会列出被迁移的键。
-  这修掉"只换 jar"升级后 `/rtime <钟名>` 操作行重复且半空、缺参提示还是旧 `/rtime help`、帮助页仍是旧语法的问题。
+  超过 2,000 字符按整行截断；手动发布回退到 `CHANGELOG.md` 对应版本段。`0.5.0`–`0.10.0` 的版本页此前都是
+  `No description provided`（构建脚本没设置该字段），历史版本按维护者决定不再补，从 0.11.0 起自动带上。
+- **平台审计逐字比对一句话简介**：`scripts/platform-audit.sh` 不再只检查 Hangar 的一句话非空，而是与
+  `docs/operations/platform-listings.md` 的权威文本逐字比对（该字段只能网页改，没有 API）。
+- 平台文案与 `docs/usage.md` 对齐 0.10.0 的行为（原点规则、自动关机、`~`、短 ID、`help <动词>`、可点击下一步）。
 
 ## [0.10.0]
 
