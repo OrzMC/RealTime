@@ -23,6 +23,15 @@
 | 服务端 | Paper 或 Folia **26.3+**（`api-version: 26.3`） |
 | 安装 | 把 `RealTime-<版本>.jar` 放进 `plugins/` 后启动 |
 
+**Folia 支持边界**：Folia 上插件同样可用，物理输出也已实测（Folia 26.3-31：讲台 → 比较器 → 红石线 →
+红石灯，492/492 采样逐秒匹配，见 [Folia 物理输出验收](operations/folia-physical-output-acceptance-2026-12-27.md)）。
+在 Folia 上部署时注意：
+
+- **设备与下游电路要在同一个 region**（Folia 没有跨 region 的红石/方块交互）；一台钟 4–6 个讲台跨度很小，
+  正常摆放下会落在同一个 region。
+- **不要用命令方块**做触发或观察方：命令方块在 Folia 上被平台禁用（`/rtime` 这类插件命令正常）。
+- **槽位所在区块要保持加载**（`forceload` / 常驻区块 / 玩家附近）：未加载区块会被跳过，区块加载后自动补写。
+
 首次启动会生成 `plugins/RealTime/`：`config.yml`、`messages.yml`、`modules/command.yml`、
 `modules/redstone.yml`、`modules/updates.yml`、`data/devices.yml`、`data/updates.yml`。**红石模块默认开启**（`enabled: true`）。没有钟时它不产生任何写入和开销；
 不想让插件碰世界就改成 `false`，此时 `/rtime`、`/rtime status` 与占位符仍然可用。
@@ -274,6 +283,11 @@ channel: release    # release = 只要正式版；any = 连 -SNAPSHOT 一起
 
 **能同时显示日期吗？**
 不能。钟只表达时间；日期用占位符（`%realtime_date%`）放到告示牌/计分板上。
+
+**能把钟建在 Folia 上吗？**
+可以。插件按 Folia 的 global / region / entity 调度器归属写方块与书页，讲台 → 比较器 → 红石线 → 红石灯
+在 Folia 26.3-31 上实测通过。注意先在 Folia 上满足「同一 region + 不用命令方块 + 区块加载」，
+详见 §2 的「Folia 支持边界」与 [验收报告](operations/folia-physical-output-acceptance-2026-12-27.md)。
 
 **钟能建多大？**
 `second` 精度 6 个槽位、间隔 1 格 → 跨度 11 格；`minute` 4 个槽位 → 7 格。展示行在轴线的垂直方向再延伸 3 格。

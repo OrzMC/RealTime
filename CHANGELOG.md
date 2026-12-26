@@ -4,6 +4,12 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 文档
+
+- 新增 [`docs/operations/folia-physical-output-acceptance-2026-12-27.md`](docs/operations/folia-physical-output-acceptance-2026-12-27.md)：
+  一次性 Folia 26.3-31 物理输出验收（讲台 → 比较器 → 红石线 → 红石灯，6 槽位 492/492 采样逐秒匹配，
+  零线程报错）；`docs/usage.md` 与 `README.md` 补充 Folia 支持边界（同 region、不用命令方块、区块需加载）。
+
 ## [0.11.0]
 
 ### 升级须知
