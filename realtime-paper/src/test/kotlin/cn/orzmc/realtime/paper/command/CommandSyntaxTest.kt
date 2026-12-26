@@ -69,6 +69,42 @@ class CommandSyntaxTest {
     }
 
     @Test
+    fun `board defaults to second and accepts resolution, origin and facing`() {
+        val plain = parse("board", "wall") as CommandSyntax.Invocation.Board
+        assertEquals("wall", plain.name)
+        assertEquals(OutputResolution.SECOND, plain.spec.resolution)
+        assertEquals(null, plain.spec.at)
+        assertEquals(null, plain.spec.facing)
+
+        val explicit =
+            parse("board", "wall", "facing", "west", "at", "10", "64", "-3", "minute") as
+                CommandSyntax.Invocation.Board
+        assertEquals(OutputResolution.MINUTE, explicit.spec.resolution)
+        assertEquals(absolute(10, 64, -3), explicit.spec.at)
+        assertEquals(LayoutAxis.X_MINUS, explicit.spec.facing)
+    }
+
+    @Test
+    fun `board rejects create-only options and reserved names`() {
+        val manual = parse("board", "wall", "manual") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.board.unknown-option", manual.key)
+        assertEquals("manual", manual.placeholders["value"])
+
+        val nodisplay = parse("board", "wall", "nodisplay") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.board.unknown-option", nodisplay.key)
+
+        assertEquals(
+            "command.create.reserved-name",
+            (parse("board", "board") as CommandSyntax.Invocation.Invalid).key,
+        )
+        assertEquals(
+            "command.create.reserved-name",
+            (parse("create", "board") as CommandSyntax.Invocation.Invalid).key,
+        )
+        assertEquals("command.usage", (parse("board") as CommandSyntax.Invocation.Invalid).key)
+    }
+
+    @Test
     fun `a verb cannot be used as a clock name`() {
         val invalid = parse("create", "place") as CommandSyntax.Invocation.Invalid
         assertEquals("command.create.reserved-name", invalid.key)

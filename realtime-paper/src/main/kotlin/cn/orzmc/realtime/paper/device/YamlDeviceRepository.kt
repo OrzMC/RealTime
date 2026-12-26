@@ -1,9 +1,12 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.DisplayLamp
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.core.device.SevenSegment
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
@@ -58,7 +61,7 @@ class YamlDeviceRepository(
         }
 
         skippedLegacy.clear()
-        skippedLegacyOnly = schemaVersion < SUPPORTED_SCHEMA_VERSION
+        skippedLegacyOnly = schemaVersion < ANALOG_ONLY_SCHEMA_VERSION
         val devices = parseDevices(yaml)
         val cleanupJobs =
             if (schemaVersion == LEGACY_SCHEMA_VERSION) {
@@ -90,6 +93,17 @@ class YamlDeviceRepository(
                     "world" to device.worldName,
                     "enabled" to device.enabled,
                     "resolution" to device.resolution.configValue,
+                    "kind" to device.kind.configValue,
+                    "lamps" to
+                        device.lamps.map { lamp ->
+                            linkedMapOf(
+                                "digit" to lamp.digit,
+                                "segment" to lamp.segment.name,
+                                "x" to lamp.x,
+                                "y" to lamp.y,
+                                "z" to lamp.z,
+                            )
+                        },
                     "demo" to
                         device.demoBlocks.map { block ->
                             linkedMapOf(
@@ -124,6 +138,7 @@ class YamlDeviceRepository(
                     "world" to job.worldName,
                     "world-uuid" to job.worldId?.toString(),
                     "resolution" to job.resolution.configValue,
+                    "kind" to job.kind.configValue,
                     "display" to
                         job.display.map { demoOutput ->
                             linkedMapOf(
@@ -227,7 +242,8 @@ class YamlDeviceRepository(
             snapshot.devices.flatMap { device ->
                 device.outputs.filterNot(DeviceOutput::unplaced).map { output ->
                     Position(device.worldName, output.x, output.y, output.z)
-                } + device.demoBlocks.map { block -> Position(device.worldName, block.x, block.y, block.z) }
+                } + device.demoBlocks.map { block -> Position(device.worldName, block.x, block.y, block.z) } +
+                    device.lamps.map { lamp -> Position(device.worldName, lamp.x, lamp.y, lamp.z) }
             }
         if (activePositions.toSet().size != activePositions.size) {
             throw DeviceRepositoryException("$context: output block positions must be unique across devices")
@@ -269,6 +285,7 @@ class YamlDeviceRepository(
             raw["outputs"] as? List<*>
                 ?: throw DeviceRepositoryException("$context.outputs must be a list")
         val resolution = parseResolution(raw, context)
+        val kind = parseKind(raw, context)
         val outputs =
             rawOutputs.mapIndexed { outputIndex, value ->
                 val output =
@@ -284,8 +301,9 @@ class YamlDeviceRepository(
             }
 
         val demoBlocks = parseDemoBlocks(raw, context)
+        val lamps = parseLamps(raw, context)
         return try {
-            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks)
+            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks, kind, lamps)
         } catch (exception: IllegalArgumentException) {
             throw DeviceRepositoryException("$context is invalid: ${exception.message}", exception)
         }
@@ -310,6 +328,7 @@ class YamlDeviceRepository(
             raw["outputs"] as? List<*>
                 ?: throw DeviceRepositoryException("$context.outputs must be a list")
         val resolution = parseResolution(raw, context)
+        val kind = parseKind(raw, context)
         val outputs =
             rawOutputs.mapIndexed { outputIndex, value ->
                 val output =
@@ -354,6 +373,7 @@ class YamlDeviceRepository(
                 outputs = outputs,
                 resolution = resolution,
                 display = display,
+                kind = kind,
             )
         } catch (exception: IllegalArgumentException) {
             throw DeviceRepositoryException("$context is invalid: ${exception.message}", exception)
@@ -434,6 +454,55 @@ class YamlDeviceRepository(
         }
     }
 
+    private fun parseLamps(
+        raw: Map<*, *>,
+        context: String,
+    ): List<DisplayLamp> {
+        val values =
+            when (val lamps = raw["lamps"]) {
+                null -> return emptyList()
+                is List<*> -> lamps
+                else -> throw DeviceRepositoryException("$context.lamps must be a list")
+            }
+        return values.mapIndexed { index, value ->
+            val lamp =
+                value as? Map<*, *>
+                    ?: throw DeviceRepositoryException("$context.lamps[$index] must be a map")
+            val lampContext = "$context.lamps[$index]"
+            val segmentName = requiredString(lamp, "segment", lampContext)
+            val segment =
+                SevenSegment.entries.firstOrNull { it.name == segmentName }
+                    ?: throw DeviceRepositoryException("$lampContext.segment is unsupported: $segmentName")
+            try {
+                DisplayLamp(
+                    digit = requiredInt(lamp, "digit", lampContext),
+                    segment = segment,
+                    x = requiredInt(lamp, "x", lampContext),
+                    y = requiredInt(lamp, "y", lampContext),
+                    z = requiredInt(lamp, "z", lampContext),
+                )
+            } catch (exception: IllegalArgumentException) {
+                throw DeviceRepositoryException("$lampContext is invalid: ${exception.message}", exception)
+            }
+        }
+    }
+
+    private fun parseKind(
+        values: Map<*, *>,
+        context: String,
+    ): DeviceKind =
+        when (val raw = values["kind"]) {
+            null -> DeviceKind.LECTERN
+            is String ->
+                DeviceKind.fromConfig(raw)
+                    ?: throw DeviceRepositoryException(
+                        "$context.kind is unsupported: $raw (supported: " +
+                            DeviceKind.entries.joinToString { it.configValue } +
+                            ")",
+                    )
+            else -> throw DeviceRepositoryException("$context.kind must be a string")
+        }
+
     private fun parseResolution(
         values: Map<*, *>,
         context: String,
@@ -501,6 +570,9 @@ class YamlDeviceRepository(
         const val DEVICE_FILE = "data/devices.yml"
         const val BACKUP_FILE = "backups/devices.yml.bak"
         const val LEGACY_SCHEMA_VERSION = 1
-        const val SUPPORTED_SCHEMA_VERSION = 7
+
+        /** First schema that only wrote analog lectern devices (`encoding` gone). */
+        const val ANALOG_ONLY_SCHEMA_VERSION = 7
+        const val SUPPORTED_SCHEMA_VERSION = 8
     }
 }

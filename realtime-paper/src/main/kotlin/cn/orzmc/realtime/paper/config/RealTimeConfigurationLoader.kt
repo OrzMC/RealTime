@@ -221,6 +221,8 @@ class RealTimeConfigurationLoader {
                 "command.syntax.device" to "/rtime <钟名>",
                 "command.syntax.create" to
                     "/rtime create <名字> [second|minute] [manual] [nodisplay] [at x y z] [facing north|south|east|west]",
+                "command.syntax.board" to
+                    "/rtime board <名字> [second|minute] [at x y z] [facing north|south|east|west]",
                 "command.syntax.toggle" to "/rtime on|off <钟名>",
                 "command.syntax.place" to "/rtime place <钟名> <槽位> [x y z]",
                 "command.syntax.remove" to "/rtime remove <钟名>",
@@ -233,6 +235,7 @@ class RealTimeConfigurationLoader {
                 "command.overview.empty" to "{prefix}&7还没有任何钟。站在要建的位置执行 &f/rtime create <名字>&7。",
                 "command.overview.empty-viewer" to "{prefix}&7还没有任何钟。",
                 "command.overview.item" to "{prefix}{state} &f{name} &8· &7{resolution} &8· &7{count} 个槽位{extra}",
+                "command.overview.board-item" to "{prefix}{state} &f{name} &8· &7{resolution} &8· &7七段红石灯牌",
                 "command.overview.unplaced" to " &8· &c{count} 个未放置",
                 "command.overview.cleanup-hint" to "{prefix}&7还有 {count} 个清理任务没跑完：&f/rtime cleanup",
                 "command.device.header" to "{prefix}&b钟：&f{name}",
@@ -240,6 +243,7 @@ class RealTimeConfigurationLoader {
                 "command.device.world" to "{prefix}&7世界：&f{world}",
                 "command.device.resolution" to "{prefix}&7精度：&f{resolution}",
                 "command.device.outputs" to "{prefix}&7槽位（{count}）：",
+                "command.device.board" to "{prefix}&7七段红石灯牌：&f{lamps} 盏红石灯（插件直驱）",
                 "command.device.output" to "{prefix}&8槽 {bit}：&f{x}, {y}, {z}",
                 "command.device.output-unplaced" to "{prefix}&8槽 {bit}：&7未放置（&f/rtime place {name} {bit}&7 立讲台）",
                 "command.device.hint" to "{prefix}&7操作：",
@@ -270,10 +274,17 @@ class RealTimeConfigurationLoader {
                 "command.create.limit" to "{prefix}&c钟的数量已达上限（{limit}），请先拆掉不用的。",
                 "command.create.area" to "{prefix}&c坐标不在允许区域内：&f{world} {x}, {z}",
                 "command.create.conflict" to "{prefix}&c这个位置已经被占用：&f{x}, {y}, {z}",
+                "command.board.built" to
+                    "{prefix}&a已建好七段灯牌 &f{name} &8· &7{resolution} · &7{lamps} 盏红石灯 &8· {state}",
+                "command.board.hint" to
+                    "{prefix}&7灯牌以左下角为锚点向右上展开；&f/rtime off {name}&7 熄灭（灯保留）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。",
+                "command.board.unknown-option" to
+                    "{prefix}&c不认识的参数：&f{value} &7（可用：second / minute / at <x y z> / facing <朝向>）",
                 "command.place.success" to "{prefix}&a槽 {bit} 已放到 &f{x}, {y}, {z}&a，讲台已立起。",
                 "command.place.invalid-slot" to "{prefix}&c槽位号无效：&f{value}",
                 "command.place.invalid-coordinates" to "{prefix}&c坐标无效：&f{value}",
                 "command.place.world-mismatch" to "{prefix}&c这台钟在世界 &f{world}&c，你当前在 &f{current}&c。",
+                "command.place.board" to "{prefix}&c&f{name}&c 是七段灯牌，没有讲台槽位可摆位。",
                 "command.place.auto-disabled" to "{prefix}&7这台钟原来是开着的，已先关机再摆位。",
                 "command.place.display-cleared" to
                     "{prefix}&7原来的展示方块（比较器/红石线/灯）已撤掉：既然在手工摆位，展示就不跟着走了。",
@@ -290,6 +301,7 @@ class RealTimeConfigurationLoader {
                 "command.remove.must-disable" to "{prefix}&c先关机再拆：&f/rtime off {name}",
                 "command.remove.not-found" to "{prefix}&c没有这台钟：&f{name}",
                 "command.status.devices" to "{prefix}&7钟：&f{configured} 台（开着 {enabled} 台）· 槽位：&f{outputs}",
+                "command.status.boards" to "{prefix}&7灯牌：&f{boards} 台 · 红石灯：&f{lamps} 盏",
                 "command.status.checks" to "{prefix}&7输出检查：&f{checks} · 未加载区块跳过：&f{unloaded} · 过期配置：&f{stale}",
                 "command.status.outcomes" to
                     "{prefix}&7变化：&f{changed} · 无变化：&f{unchanged} · 非法方块：&f{invalid} · 写入失败：&f{failures}",
@@ -314,6 +326,7 @@ class RealTimeConfigurationLoader {
                 "command.help.time" to "{prefix}&f{usage} &7- 现在几点 + 所有钟",
                 "command.help.device" to "{prefix}&f{usage} &7- 这台钟的详情：槽位坐标、还差哪几个",
                 "command.help.create" to "{prefix}&f{usage} &7- 在你面前建一台钟（默认按秒、带展示方块、自动开机）",
+                "command.help.board" to "{prefix}&f{usage} &7- 在你面前建一块直驱七段红石灯牌（只显示时间）",
                 "command.help.toggle" to "{prefix}&f{usage} &7- 开机 / 关机（关机只是取走书，讲台留着）",
                 "command.help.place" to "{prefix}&f{usage} &7- 把某个槽位摆到你看着的位置（讲台立刻立起来）",
                 "command.help.remove" to "{prefix}&f{usage} &7- 拆掉并清理方块（开着的钟会先自动关机）",
@@ -325,6 +338,9 @@ class RealTimeConfigurationLoader {
                 "command.help.create-note" to
                     "{prefix}&7默认原点：准星方块外侧的空中那格（没对着方块就是站着那格）；&fmanual &7建完是关机状态，" +
                     "需要逐个 &fplace&7；&fnodisplay &7不放比较器/灯。",
+                "command.help.board-note" to
+                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond &7= 6 位 102 盏灯（23×7），" +
+                    "&fminute &7= 4 位 68 盏灯（15×7）；灯位必须都是空气，冲突方块不会被覆盖。",
                 "command.help.toggle-note" to
                     "{prefix}&7关机只是取走讲台里的书：讲台留着，比较器读数归零；开机前所有槽位都要有位置。",
                 "command.help.place-note" to
@@ -374,6 +390,7 @@ class RealTimeConfigurationLoader {
                 "command.help.time" to "{usage}",
                 "command.help.device" to "{usage}",
                 "command.help.create" to "{usage}",
+                "command.help.board" to "{usage}",
                 "command.help.toggle" to "{usage}",
                 "command.help.place" to "{usage}",
                 "command.help.remove" to "{usage}",

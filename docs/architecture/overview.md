@@ -38,13 +38,14 @@ Behaviour that exists today:
 - **Time service**: `RealTimeService` / `ClockRealTimeService` with an injected `Clock`, explicit `ZoneId` and
   `Locale`, immutable `RealTimeSnapshot`, and locale-aware formatting.
 - **Commands**: parsed by `CommandSyntax` (pure, unit-tested) and executed by a thin dispatcher. Reading is `/rtime`
-  (time + every clock) and `/rtime <name>`; writing is `create` / `on` / `off` / `place` / `remove`; operators get
+  (time + every clock) and `/rtime <name>`; writing is `create` / `board` / `on` / `off` / `place` / `remove`; operators get
   `status` / `cleanup` / `reload` / `help`. Clock names are unique and may not shadow a verb, so `/rtime <name>` is
   unambiguous. Removed verbs answer with their replacement (see [usage guide](../usage.md#3-命令)).
-- **Redstone devices**: lectern slots only — one per digit, page index = digit, so a comparator reads `digit + 1`.
+- **Redstone devices**: two kinds — lectern signal clocks (one lectern per digit, page index = digit, comparator reads
+  `digit + 1`) and direct-driven seven-segment redstone-lamp boards (`/rtime board`, 3×7 cells per digit, no decoder).
   Tick-level detection with diff-only writes batched per chunk, a 30 s full re-check, immediate single-slot writes for
   `place`, and a durable deferred-cleanup queue.
-- **Persistence**: `data/devices.yml` schema **v7** (devices + cleanup jobs + display blocks); entries written by a
+- **Persistence**: `data/devices.yml` schema **v8** (devices + cleanup jobs + display blocks + board lamps); entries written by a
   version that still used the removed BCD encoding are skipped and reported instead of being mis-loaded.
 - **Diagnostics**: aggregate counters behind `/rtime status`; no world access from the command thread.
 - **PlaceholderAPI**: optional internal `realtime` expansion, compile-only dependency.
@@ -78,14 +79,17 @@ The core maps local time onto digits in hour → minute → second order ([`Time
   readable immediately.
 - `place` writes a single slot through `DevicePlacement.placeSlotNow`, which builds the lectern with the requested
   facing and the current digit — positioning a slot is visible and reviewable instead of a silent coordinate change.
+- Seven-segment boards are a display-only `DeviceKind.SEVEN_SEGMENT`: `SevenSegmentDisplay` computes a 3×7 grid per digit
+  (17 lamps per digit), the manager toggles `redstone_lamp[lit]` directly, and off keeps the lamps unlit.
 
-The Paper adapter persists validated device records in `data/devices.yml` (schema v7) and runs every block access on
+The Paper adapter persists validated device records in `data/devices.yml` (schema v8) and runs every block access on
 the owning region: global work calculates the frame, region work checks `World.isChunkLoaded` before touching a block,
 `ChunkLoadEvent` refreshes outputs when a chunk becomes available, and nothing ever force-loads a chunk. Writes are
 diffed per device and grouped per chunk, with a 30 s full re-check for player edits and invalid blocks. Anything that
 is not air (or a block/book the plugin placed) is reported as an invalid output and never overwritten. Retirement goes
 through a durable cleanup job that clears slots and display blocks; slots with foreign content are reported as
-`NEEDS_ATTENTION` for an operator. See [redstone device configuration](../development/redstone-devices.md).
+`NEEDS_ATTENTION` for an operator. Direct-driven board lamps are independent blocks, so a board can span chunks/regions
+and each chunk is scheduled separately. See [redstone device configuration](../development/redstone-devices.md).
 
 ### Optional PlaceholderAPI adapter
 

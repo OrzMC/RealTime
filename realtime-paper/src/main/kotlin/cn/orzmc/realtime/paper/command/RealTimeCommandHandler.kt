@@ -1,9 +1,11 @@
 package cn.orzmc.realtime.paper.command
 
 import cn.orzmc.realtime.core.device.DeviceDemo
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceLayout
 import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.core.device.SevenSegmentDisplay
 import cn.orzmc.realtime.paper.command.CommandSyntax.Axis
 import cn.orzmc.realtime.paper.command.CommandSyntax.CleanupAction
 import cn.orzmc.realtime.paper.command.CommandSyntax.CoordinateInput
@@ -18,6 +20,7 @@ import cn.orzmc.realtime.paper.device.DeviceCleanupJobNotFoundException
 import cn.orzmc.realtime.paper.device.DeviceCleanupStatus
 import cn.orzmc.realtime.paper.device.DeviceCreateRequest
 import cn.orzmc.realtime.paper.device.DeviceDiagnostics
+import cn.orzmc.realtime.paper.device.DeviceHasNoSlotsException
 import cn.orzmc.realtime.paper.device.DeviceIncompleteException
 import cn.orzmc.realtime.paper.device.DeviceLimitReachedException
 import cn.orzmc.realtime.paper.device.DeviceMustBeDisabledException
@@ -72,6 +75,7 @@ class RealTimeCommandHandler(
             Invocation.Overview -> showOverview(target, state)
             is Invocation.ShowDevice -> showDevice(target, state, invocation.name)
             is Invocation.Create -> createDevice(target, state, invocation)
+            is Invocation.Board -> createBoard(target, state, invocation)
             is Invocation.Toggle -> toggleDevice(target, state, invocation)
             is Invocation.Place -> placeSlot(target, state, invocation)
             is Invocation.Remove -> removeDevice(target, state, invocation)
@@ -160,16 +164,27 @@ class RealTimeCommandHandler(
                         ""
                     }
                 target.sendMessage(
-                    state.messages.render(
-                        "command.overview.item",
-                        mapOf(
-                            "state" to deviceStateLabel(state, device.enabled),
-                            "name" to device.name,
-                            "resolution" to device.resolution.label,
-                            "count" to device.outputCount.toString(),
-                            "extra" to extra,
-                        ),
-                    ),
+                    if (device.isSevenSegmentBoard) {
+                        state.messages.render(
+                            "command.overview.board-item",
+                            mapOf(
+                                "state" to deviceStateLabel(state, device.enabled),
+                                "name" to device.name,
+                                "resolution" to device.resolution.label,
+                            ),
+                        )
+                    } else {
+                        state.messages.render(
+                            "command.overview.item",
+                            mapOf(
+                                "state" to deviceStateLabel(state, device.enabled),
+                                "name" to device.name,
+                                "resolution" to device.resolution.label,
+                                "count" to device.outputCount.toString(),
+                                "extra" to extra,
+                            ),
+                        )
+                    },
                 )
             }
         }
@@ -200,28 +215,34 @@ class RealTimeCommandHandler(
                 mapOf("resolution" to device.resolution.label, "count" to device.outputCount.toString()),
             ),
         )
-        target.sendMessage(
-            state.messages.render("command.device.outputs", mapOf("count" to device.outputCount.toString())),
-        )
-        device.outputs.forEach { output ->
-            val placeholders =
-                mapOf(
-                    "bit" to output.bitIndex.toString(),
-                    "x" to output.x.toString(),
-                    "y" to output.y.toString(),
-                    "z" to output.z.toString(),
-                    "name" to device.name,
-                )
-            if (output.unplaced) {
-                sendClickable(
-                    target,
-                    state,
-                    "command.device.output-unplaced",
-                    placeholders,
-                    suggest = "/rtime place ${device.name} ${output.bitIndex}",
-                )
-            } else {
-                target.sendMessage(state.messages.render("command.device.output", placeholders))
+        if (device.isSevenSegmentBoard) {
+            target.sendMessage(
+                state.messages.render("command.device.board", mapOf("lamps" to device.lamps.size.toString())),
+            )
+        } else {
+            target.sendMessage(
+                state.messages.render("command.device.outputs", mapOf("count" to device.outputCount.toString())),
+            )
+            device.outputs.forEach { output ->
+                val placeholders =
+                    mapOf(
+                        "bit" to output.bitIndex.toString(),
+                        "x" to output.x.toString(),
+                        "y" to output.y.toString(),
+                        "z" to output.z.toString(),
+                        "name" to device.name,
+                    )
+                if (output.unplaced) {
+                    sendClickable(
+                        target,
+                        state,
+                        "command.device.output-unplaced",
+                        placeholders,
+                        suggest = "/rtime place ${device.name} ${output.bitIndex}",
+                    )
+                } else {
+                    target.sendMessage(state.messages.render("command.device.output", placeholders))
+                }
             }
         }
         sendDeviceHint(target, state, device)
@@ -242,7 +263,7 @@ class RealTimeCommandHandler(
                 if (target.hasPermission(TOGGLE_PERMISSION)) {
                     add(Triple("command.device.hint-toggle", "/rtime on ${device.name}", placeholders))
                 }
-                if (target.hasPermission(EDIT_PERMISSION)) {
+                if (target.hasPermission(EDIT_PERMISSION) && !device.isSevenSegmentBoard) {
                     add(Triple("command.device.hint-place", "/rtime place ${device.name} ", placeholders))
                 }
                 if (target.hasPermission(RETIRE_PERMISSION)) {
@@ -352,6 +373,65 @@ class RealTimeCommandHandler(
         )
     }
 
+    private fun createBoard(
+        target: CommandTarget,
+        state: RuntimeState,
+        invocation: Invocation.Board,
+    ) {
+        if (!target.hasPermission(EDIT_PERMISSION)) return sendNoPermission(target, state)
+        val administration = deviceAdministration ?: return sendUnavailable(target, state)
+        val spec = invocation.spec
+        val placement = target.placement
+        if (placement == null) {
+            target.sendMessage(state.messages.render("command.create.placement-required"))
+            return
+        }
+        val origin: Coordinates =
+            spec.at?.let { input -> resolveCoordinates(target, state, input) ?: return }
+                ?: Coordinates(placement.x, placement.y, placement.z)
+        val worldName = placement.worldName
+        val axis = spec.facing ?: placement.axis ?: LayoutAxis.X_PLUS
+        val lamps = SevenSegmentDisplay.layout(spec.resolution, axis, origin.x, origin.y, origin.z)
+        if (!acquireEditSlot(target, state)) return
+
+        runCatching {
+            administration.create(
+                DeviceCreateRequest(
+                    name = invocation.name,
+                    worldName = worldName,
+                    resolution = spec.resolution,
+                    outputs = emptyList(),
+                    demoBlocks = emptyList(),
+                    enabled = true,
+                    kind = DeviceKind.SEVEN_SEGMENT,
+                    lamps = lamps,
+                ),
+            )
+        }.fold(
+            onSuccess = { device ->
+                logger?.info(
+                    "RealTime board '${device.name}' (${device.id}) created by ${target.actorName}: " +
+                        "${device.worldName} ${device.resolution.label} ${device.lamps.size} lamps, anchor " +
+                        "${origin.x},${origin.y},${origin.z}",
+                )
+                target.sendMessage(
+                    state.messages.render(
+                        "command.board.built",
+                        mapOf(
+                            "name" to device.name,
+                            "resolution" to device.resolution.label,
+                            "lamps" to device.lamps.size.toString(),
+                            "state" to deviceStateLabel(state, device.enabled),
+                        ),
+                    ),
+                )
+                target.sendMessage(state.messages.render("command.board.hint", mapOf("name" to device.name)))
+                warnIfRedstoneDisabled(target, state)
+            },
+            onFailure = { exception -> sendEditFailure(target, state, exception) },
+        )
+    }
+
     private fun toggleDevice(
         target: CommandTarget,
         state: RuntimeState,
@@ -395,6 +475,10 @@ class RealTimeCommandHandler(
         if (!target.hasPermission(EDIT_PERMISSION)) return sendNoPermission(target, state)
         val administration = deviceAdministration ?: return sendUnavailable(target, state)
         val device = resolve(target, state, administration, invocation.name) ?: return
+        if (device.isSevenSegmentBoard) {
+            target.sendMessage(state.messages.render("command.place.board", mapOf("name" to device.name)))
+            return
+        }
         val coordinates =
             invocation.coordinates?.let { input -> resolveCoordinates(target, state, input) ?: return }
                 ?: run {
@@ -568,6 +652,17 @@ class RealTimeCommandHandler(
                     ),
                 ),
             )
+            if (snapshot.configuredBoards > 0) {
+                target.sendMessage(
+                    state.messages.render(
+                        "command.status.boards",
+                        mapOf(
+                            "boards" to snapshot.configuredBoards.toString(),
+                            "lamps" to snapshot.configuredLamps.toString(),
+                        ),
+                    ),
+                )
+            }
             if (snapshot.demoBlocksPlaced > 0 || snapshot.demoBlocksCleared > 0) {
                 target.sendMessage(
                     state.messages.render(
@@ -941,7 +1036,8 @@ class RealTimeCommandHandler(
     /** True for the invocations that place, move or retire blocks. */
     private fun Invocation.writesDevices(): Boolean =
         when (this) {
-            is Invocation.Create, is Invocation.Toggle, is Invocation.Place, is Invocation.Remove -> true
+            is Invocation.Create, is Invocation.Board, is Invocation.Toggle, is Invocation.Place, is Invocation.Remove ->
+                true
             is Invocation.Cleanup -> action !is CleanupAction.List
             else -> false
         }
@@ -1043,6 +1139,11 @@ class RealTimeCommandHandler(
                             "z" to exception.z.toString(),
                         ),
                     )
+                is DeviceHasNoSlotsException ->
+                    state.messages.render(
+                        "command.place.board",
+                        mapOf("name" to (name ?: exception.message.orEmpty())),
+                    )
                 is DeviceOutputIndexException ->
                     state.messages.render(
                         "command.place.index",
@@ -1132,6 +1233,11 @@ class RealTimeCommandHandler(
                 HelpEntry(
                     "command.help.create",
                     CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.CREATE),
+                    EDIT_PERMISSION,
+                ),
+                HelpEntry(
+                    "command.help.board",
+                    CommandSyntax.SYNTAX_KEYS.getValue(CommandSyntax.BOARD),
                     EDIT_PERMISSION,
                 ),
                 HelpEntry(

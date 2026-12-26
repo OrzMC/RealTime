@@ -1,9 +1,12 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.core.device.SevenSegmentDisplay
 import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -26,7 +29,7 @@ class YamlDeviceRepositoryTest {
         assertTrue(repository.loadStore().devices.isEmpty())
         val yaml = YamlConfiguration()
         yaml.load(temporaryDirectory.resolve("data/devices.yml").toFile())
-        assertEquals(7, yaml.getInt("schema-version"))
+        assertEquals(8, yaml.getInt("schema-version"))
         assertTrue(yaml.getList("cleanup-jobs").orEmpty().isEmpty())
     }
 
@@ -131,6 +134,70 @@ class YamlDeviceRepositoryTest {
         assertEquals(job, loaded)
         assertEquals(DeviceCleanupStatus.CLEARED, loaded.outputs[0].status)
         assertEquals("lectern holds a foreign book", loaded.outputs[1].detail)
+    }
+
+    @Test
+    fun `persists and reloads a seven-segment board with its lamps`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val board = board()
+
+        repository.save(DeviceStoreSnapshot(listOf(board)))
+
+        val loaded = repository.loadStore().devices.single()
+        assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
+        assertEquals(OutputResolution.MINUTE, loaded.resolution)
+        assertTrue(loaded.outputs.isEmpty())
+        assertEquals(board.lamps, loaded.lamps)
+        assertTrue(loaded.hasLamps)
+    }
+
+    @Test
+    fun `migrates schema 7 lectern devices to schema 8 without skipping them`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val device = device(name = "old")
+        repository.save(DeviceStoreSnapshot(listOf(device)))
+
+        val path = temporaryDirectory.resolve("data/devices.yml")
+        val yaml = YamlConfiguration()
+        yaml.load(path.toFile())
+        yaml.set("schema-version", 7)
+        val stored = yaml.getMapList("devices").toMutableList()
+        stored[0] =
+            LinkedHashMap(stored[0]).also {
+                it.remove("kind")
+                it.remove("lamps")
+            }
+        yaml.set("devices", stored)
+        yaml.save(path.toFile())
+
+        val loaded = repository.loadStore()
+
+        assertEquals(1, loaded.devices.size)
+        assertEquals(device.name, loaded.devices.single().name)
+        assertEquals(DeviceKind.LECTERN, loaded.devices.single().kind)
+        assertEquals(
+            4,
+            loaded.devices
+                .single()
+                .outputs.size,
+        )
+        val migrated = YamlConfiguration()
+        migrated.load(path.toFile())
+        assertEquals(8, migrated.getInt("schema-version"))
+    }
+
+    @Test
+    fun `persists and reloads a board cleanup job`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val job = DeviceCleanupJob.fromDevice(board(), UUID.randomUUID())
+
+        repository.save(DeviceStoreSnapshot(devices = emptyList(), cleanupJobs = listOf(job)))
+
+        val loaded = repository.loadStore().cleanupJobs.single()
+        assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
+        assertTrue(loaded.outputs.isEmpty())
+        assertEquals(68, loaded.display.size)
+        assertEquals(loaded, job)
     }
 
     @Test
@@ -249,8 +316,22 @@ class YamlDeviceRepositoryTest {
         assertEquals(1, repository.skippedLegacyEntries.size)
         val stored = YamlConfiguration()
         stored.load(dataDirectory.resolve("devices.yml").toFile())
-        assertEquals(7, stored.getInt("schema-version"))
+        assertEquals(8, stored.getInt("schema-version"))
     }
+
+    private fun board(
+        name: String = "board",
+        resolution: OutputResolution = OutputResolution.MINUTE,
+    ) = RedstoneDevice(
+        id = UUID.randomUUID(),
+        name = name,
+        worldName = "world",
+        enabled = true,
+        outputs = emptyList(),
+        resolution = resolution,
+        kind = DeviceKind.SEVEN_SEGMENT,
+        lamps = SevenSegmentDisplay.layout(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
+    )
 
     private fun device(
         name: String = "clock",

@@ -12,7 +12,7 @@
 > The plugin provides timezone-aware time and Paper/Folia scheduler-safe lectern clocks: **one lectern per digit**, so a
 > comparator reads the digit as an analog level (`digit + 1`) and `HHmmss` needs only six slots. Build one with
 > `/rtime create <name>`, position single slots with `/rtime place` (the lectern appears immediately), and manage it with
-> a flat five-command surface. Versioned persistence (schema v7), diagnostics, crash-safe deferred cleanup and
+> a flat command surface. Versioned persistence (schema v8), diagnostics, crash-safe deferred cleanup and
 > cleanup-queue operator controls included.
 
 ## Goals
@@ -83,6 +83,10 @@ See [isolated Agent worktrees](docs/development/agent-worktrees.md) for the mult
   display and leave every slot unpositioned, so `/rtime place <name> <slot>` can drop each lectern exactly where the
   machine has room — **the lectern appears immediately**, facing you. Authoring is bounded by
   `limits.allowed-areas` / `max-devices` / `edit-cooldown-seconds` and split permissions.
+- **Direct-driven seven-segment lamp board**: `/rtime board <name> [second|minute]` builds a 3×7-per-digit redstone-lamp
+  display in front of the player and drives the lamp `lit` states directly from the wall clock — no decoder to build and
+  no comparator wiring needed. It shows the same time digits as the signal clocks (no date yet), shares `on`/`off`/
+  `remove` and the cleanup queue, and is safe across Folia regions because lamps are independent blocks.
 - **Durable lifecycle**: turning a clock off keeps its lecterns and drops the book (comparator reads 0); `remove`
   queues a crash-safe cleanup job, and a `NEEDS_ATTENTION` entry means "that block is not ours" — never overwritten,
   retry it or dismiss the job.
@@ -107,6 +111,7 @@ Implementation notes (store schema, page/level maths, scheduler safety): [redsto
 - [Development workflow](docs/development/workflow.md) (branch names, gates, PR shape, definition of done)
 - [Release process](docs/release/process.md)
 - [Hangar and Modrinth publishing](docs/release/distribution.md)
+- [Seven-segment board acceptance](docs/operations/seven-segment-board-acceptance-2026-12-27.md) (current)
 - [0.8.0 updater acceptance](docs/operations/acceptance-report-0.8.0.md) (current)
 - [0.6.0 real-server acceptance](docs/operations/acceptance-report-0.6.0.md) (current)
 - [Hangar / Modrinth listing source of truth](docs/operations/platform-listings.md)

@@ -137,6 +137,134 @@ class RealTimeCommandHandlerTest {
     }
 
     @Test
+    fun `board creates an enabled seven-segment display with no lectern slots`() {
+        val administration = RecordingDeviceAdministration(emptyList())
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("board", "wall"))
+
+        val request = checkNotNull(administration.created)
+        assertEquals("wall", request.name)
+        assertEquals(OutputResolution.SECOND, request.resolution)
+        assertTrue(request.outputs.isEmpty())
+        assertTrue(request.demoBlocks.isEmpty())
+        assertEquals(cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT, request.kind)
+        assertEquals(102, request.lamps.size)
+        assertEquals(true, request.enabled)
+        // Placement axis is X_PLUS: the wall plane sits on x = 100 and digits grow +z.
+        assertTrue(request.lamps.all { it.x == 100 })
+        assertEquals(100, request.lamps.minOf { it.x })
+        assertTrue(target.messages.any { it.contains("七段灯牌") && it.contains("102") }, target.messages.toString())
+    }
+
+    @Test
+    fun `board takes minute and an explicit anchor and facing`() {
+        val administration = RecordingDeviceAdministration(emptyList())
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("board", "wall", "minute", "at", "10", "64", "-3", "facing", "north"))
+
+        val request = checkNotNull(administration.created)
+        assertEquals(OutputResolution.MINUTE, request.resolution)
+        assertEquals(68, request.lamps.size)
+        assertEquals(setOf(-3), request.lamps.map { it.z }.toSet())
+        assertEquals(10, request.lamps.minOf { it.x })
+        assertEquals(70, request.lamps.maxOf { it.y })
+        assertEquals(24, request.lamps.maxOf { it.x })
+    }
+
+    @Test
+    fun `board needs a player placement like create`() {
+        val target = target(EDIT)
+        val handler = handler(administration = RecordingDeviceAdministration(emptyList()))
+
+        handler.execute(target, arrayOf("board", "wall", "at", "0", "64", "0"))
+
+        assertTrue(target.messages.single().contains("要在游戏里执行"), target.messages.toString())
+    }
+
+    @Test
+    fun `place is refused on a board because it has no lectern slots`() {
+        val board =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT,
+                lamps =
+                    cn.orzmc.realtime.core.device.SevenSegmentDisplay.layout(
+                        OutputResolution.MINUTE,
+                        LayoutAxis.X_PLUS,
+                        0,
+                        64,
+                        0,
+                    ),
+            )
+        val administration = RecordingDeviceAdministration(listOf(board))
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("place", "wall", "0"))
+
+        assertTrue(target.messages.single().contains("没有讲台槽位"), target.messages.toString())
+        assertEquals(null, administration.movedOutput)
+    }
+
+    @Test
+    fun `board is listed as a board and its help line is available`() {
+        val board =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT,
+                lamps =
+                    cn.orzmc.realtime.core.device.SevenSegmentDisplay.layout(
+                        OutputResolution.MINUTE,
+                        LayoutAxis.X_PLUS,
+                        0,
+                        64,
+                        0,
+                    ),
+            )
+        val administration = RecordingDeviceAdministration(listOf(board))
+        val target = target(VIEW, EDIT)
+        val handler = handler(administration = administration)
+
+        handler.execute(target, emptyArray())
+        assertTrue(target.messages.any { it.contains("wall") && it.contains("七段红石灯牌") }, target.messages.toString())
+
+        target.messages.clear()
+        handler.execute(target, arrayOf("wall"))
+        assertTrue(target.messages.any { it.contains("68 盏红石灯") }, target.messages.toString())
+
+        target.messages.clear()
+        handler.execute(target, arrayOf("help", "board"))
+        assertTrue(target.messages.any { it.contains("/rtime board <名字>") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("102") }, target.messages.toString())
+    }
+
+    @Test
+    fun `read-only mode refuses board creation`() {
+        val administration = RecordingDeviceAdministration(emptyList())
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration, generalEnabled = false)
+
+        handler.execute(target, arrayOf("board", "wall"))
+
+        assertTrue(target.messages.single().contains("只读模式"), target.messages.toString())
+        assertEquals(null, administration.created)
+    }
+
+    @Test
     fun `create manual leaves every slot unplaced and the clock off`() {
         val administration = RecordingDeviceAdministration(emptyList())
         val target = target(EDIT, placement = placement())
@@ -580,8 +708,9 @@ class RealTimeCommandHandlerTest {
 
         handler.execute(target, arrayOf("help"))
 
-        assertEquals(12, target.messages.size)
+        assertEquals(13, target.messages.size)
         assertTrue(target.messages.any { it.contains("/rtime create") })
+        assertTrue(target.messages.any { it.contains("/rtime board") })
         assertTrue(target.messages.any { it.contains("/rtime place") })
         assertTrue(target.messages.any { it.contains("/rtime update") })
     }
@@ -853,6 +982,8 @@ class RealTimeCommandHandlerTest {
                     outputs = request.outputs,
                     resolution = request.resolution,
                     demoBlocks = request.demoBlocks,
+                    kind = request.kind,
+                    lamps = request.lamps,
                 )
             devices += device
             return device
@@ -883,6 +1014,8 @@ class RealTimeCommandHandlerTest {
                     outputs = current.outputs.map { if (it.bitIndex == bitIndex) DeviceOutput(it.bitIndex, x, y, z) else it },
                     resolution = current.resolution,
                     demoBlocks = current.demoBlocks,
+                    kind = current.kind,
+                    lamps = current.lamps,
                 )
             devices[devices.indexOfFirst { it.id == id }] = updated
             return updated
@@ -903,6 +1036,8 @@ class RealTimeCommandHandlerTest {
                     outputs = current.outputs,
                     resolution = current.resolution,
                     demoBlocks = current.demoBlocks,
+                    kind = current.kind,
+                    lamps = current.lamps,
                 )
             devices[devices.indexOfFirst { it.id == id }] = updated
             return updated

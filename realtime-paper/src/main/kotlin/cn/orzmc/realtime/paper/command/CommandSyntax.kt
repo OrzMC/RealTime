@@ -23,6 +23,7 @@ object CommandSyntax {
     val DEFAULT_RESOLUTION: OutputResolution = OutputResolution.SECOND
 
     const val CREATE = "create"
+    const val BOARD = "board"
     const val ON = "on"
     const val OFF = "off"
     const val PLACE = "place"
@@ -34,7 +35,7 @@ object CommandSyntax {
     const val RELOAD = "reload"
 
     val VERBS: List<String> =
-        listOf(CREATE, ON, OFF, PLACE, REMOVE, STATUS, CLEANUP, UPDATE, HELP, RELOAD)
+        listOf(CREATE, BOARD, ON, OFF, PLACE, REMOVE, STATUS, CLEANUP, UPDATE, HELP, RELOAD)
 
     /** Words `/rtime update` accepts after the verb. */
     const val UPDATE_CHECK = "check"
@@ -62,6 +63,7 @@ object CommandSyntax {
     val SYNTAX_KEYS: Map<String, String> =
         mapOf(
             CREATE to "command.syntax.create",
+            BOARD to "command.syntax.board",
             ON to "command.syntax.toggle",
             OFF to "command.syntax.toggle",
             PLACE to "command.syntax.place",
@@ -88,6 +90,12 @@ object CommandSyntax {
         data class Create(
             val name: String,
             val spec: CreateSpec,
+        ) : Invocation
+
+        /** `/rtime board <name> ...`: a direct-driven seven-segment lamp display. */
+        data class Board(
+            val name: String,
+            val spec: BoardSpec,
         ) : Invocation
 
         data class Toggle(
@@ -196,6 +204,14 @@ object CommandSyntax {
         val facing: LayoutAxis? = null,
     )
 
+    data class BoardSpec(
+        val resolution: OutputResolution = DEFAULT_RESOLUTION,
+        /** Explicit bottom-left anchor; `~` offsets are resolved against the sender. */
+        val at: CoordinateInput? = null,
+        /** Direction the viewer faces, defaults to the player's facing. */
+        val facing: LayoutAxis? = null,
+    )
+
     enum class UpdateAction {
         /** Ask the platforms now and report the result. */
         CHECK,
@@ -254,6 +270,7 @@ object CommandSyntax {
         REMOVED_VERBS[verb]?.let { replacement -> return Invocation.Removed(verb, replacement) }
         return when (verb) {
             CREATE -> parseCreate(rest)
+            BOARD -> parseBoard(rest)
             ON, OFF -> parseToggle(verb, rest)
             PLACE -> parsePlace(rest)
             REMOVE -> parseName(REMOVE, rest) { Invocation.Remove(it) }
@@ -370,6 +387,66 @@ object CommandSyntax {
             name = name,
             spec = CreateSpec(resolution ?: DEFAULT_RESOLUTION, mode, at, facing),
         )
+    }
+
+    private fun parseBoard(rest: List<String>): Invocation {
+        val name = rest.firstOrNull() ?: return usage(BOARD)
+        if (name.lowercase(Locale.ROOT) in RESERVED_NAMES) {
+            return Invocation.Invalid("command.create.reserved-name", mapOf("name" to name))
+        }
+        if (name.length > MAX_NAME_LENGTH || name.any { it in INVALID_NAME_CHARS }) {
+            return Invocation.Invalid("command.create.invalid-name", mapOf("name" to name))
+        }
+        var resolution: OutputResolution? = null
+        var at: CoordinateInput? = null
+        var facing: LayoutAxis? = null
+
+        var index = 1
+        while (index < rest.size) {
+            val token = rest[index].lowercase(Locale.ROOT)
+            when {
+                token == OutputResolution.MINUTE.configValue || token == OutputResolution.SECOND.configValue -> {
+                    if (resolution != null) {
+                        return Invocation.Invalid("command.create.duplicate-option", mapOf("value" to rest[index]))
+                    }
+                    resolution = OutputResolution.fromConfig(token)
+                    index += 1
+                }
+                token == "at" -> {
+                    if (at != null) {
+                        return Invocation.Invalid("command.create.duplicate-option", mapOf("value" to rest[index]))
+                    }
+                    val tokens = rest.drop(index + 1)
+                    val parsed = parseCoordinates(tokens)
+                    if (parsed == null) {
+                        return if (tokens.size >= 3) {
+                            Invocation.Invalid(
+                                "command.create.invalid-coordinate",
+                                mapOf("value" to tokens.take(3).joinToString(" ")),
+                            )
+                        } else {
+                            Invocation.Invalid("command.create.missing-coordinates")
+                        }
+                    }
+                    at = parsed.first
+                    index += 1 + parsed.second
+                }
+                token == "facing" -> {
+                    if (facing != null) {
+                        return Invocation.Invalid("command.create.duplicate-option", mapOf("value" to rest[index]))
+                    }
+                    val value =
+                        rest.getOrNull(index + 1)
+                            ?: return Invocation.Invalid("command.create.missing-facing")
+                    facing =
+                        LayoutAxis.fromFacing(value)
+                            ?: return Invocation.Invalid("command.create.invalid-facing", mapOf("value" to value))
+                    index += 2
+                }
+                else -> return Invocation.Invalid("command.board.unknown-option", mapOf("value" to rest[index]))
+            }
+        }
+        return Invocation.Board(name, BoardSpec(resolution ?: DEFAULT_RESOLUTION, at, facing))
     }
 
     private fun parsePlace(rest: List<String>): Invocation {

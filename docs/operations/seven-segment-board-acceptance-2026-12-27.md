@@ -1,0 +1,73 @@
+# 七段红石灯牌真机验收（一次性 Paper / Folia，2026-12-27）
+
+> 状态：**PASS** · 日期 2026-12-27（Asia/Shanghai）· 被测构建 `0.12.0-SNAPSHOT`（PR27 / 分支 `feat/seven-segment-board`）
+> 回答的问题：`/rtime board` 在真实 Paper/Folia 26.3 上建出来的七段红石灯牌，是否真的按墙上时钟点亮/熄灭每一盏灯，
+> 以及 `off` / `on` / `remove` / 清理队列在真实服务器上能不能收敛？
+
+## 环境
+
+| 项 | 值 |
+|---|---|
+| Paper | Paper **26.3-278**（`paper-26.3.jar`，sha256 `4f241ca1…5683a80`） |
+| Folia | Folia **26.3-31**（`ver/26.3.x@78a3f62`，2026-12-12，sha256 `c6c4db65…49a086e`） |
+| Java | Temurin 25.0.5 |
+| 插件 | 真机验收用 `RealTime-0.12.0-SNAPSHOT.jar`（2,417,532 B，sha256 `1529c8f1…7fad671`）；验收后追加了“模块关闭时不向空气新放灯”防护（单测 `a board with the redstone module off is not placed and settles existing lamps dark` 覆盖，未改变真机路径），最终 PR 构建 2,417,638 B sha256 `680f50d9…efee98` |
+| 实例 | 一次性实例；端口/RCON/目录隔离，测试后不使用（不触碰任何在用服务器） |
+| 验收探针 | 一次性 `BoardProbe`：每秒在对应 region 上读取灯牌 102 盏红石灯的 `RedstoneLamp[lit]`，与当前 `Asia/Shanghai` 墙上时钟按同一套七段码表比对；另一次性 `BoardAccept` 用一个模拟玩家 sender 调用真实 `/rtime board` 命令（RCON 控制台无法提供玩家位置/朝向） |
+
+## 被测布局
+
+- 在空世界、`world` 的 `(0, 100, 0)` 用真实 `/rtime board wall2 at 0 100 0 facing east` 创建 `second` 精度灯牌：
+  **6 位 × 17 盏 = 102 盏红石灯**，平面 `x=0`，`z=0..22`，`y=100..106`，横跨 **2 个区块**（chunk `0,0` 与 `0,1`）。
+- `forceload add 0 0`、`forceload add 0 16` 保证两个区块加载（与线上一致）。
+- 探针每次采样都读取该灯牌的全部 102 盏灯，检查 `air=0`、`other=0`、`unloaded=0`、`mismatches=0`
+  （`mismatches` = 与墙上时钟七段码不一致的灯数）。
+
+## 结果
+
+### Paper 26.3-278
+
+```
+[03:31:55 INFO]: [BoardProbe] PROBE board t=03:31:55 expected=03:31:55 total=102 lit=70 air=0 other=0 unloaded=0 mismatches=0
+[03:31:56 INFO]: [BoardProbe] PROBE board t=03:31:56 expected=03:31:56 total=102 lit=72 air=0 other=0 unloaded=0 mismatches=0
+[03:31:57 INFO]: [BoardProbe] PROBE board t=03:31:57 expected=03:31:57 total=102 lit=64 air=0 other=0 unloaded=0 mismatches=0
+[03:31:58 INFO]: [BoardProbe] PROBE board t=03:31:58 expected=03:31:58 total=102 lit=74 air=0 other=0 unloaded=0 mismatches=0
+[03:31:59 INFO]: [BoardProbe] PROBE board t=03:31:59 expected=03:31:59 total=102 lit=72 air=0 other=0 unloaded=0 mismatches=0
+[03:32:00 INFO]: [BoardProbe] PROBE board t=03:32:00 expected=03:32:00 total=102 lit=81 air=0 other=0 unloaded=0 mismatches=0
+```
+
+- 8 秒连续采样（每秒一次，跨整分 `03:31:59 → 03:32:00`）全部 `total=102 / air=0 / other=0 / unloaded=0 / mismatches=0`；
+  秒个位变化导致 `lit` 在 64–81 之间逐秒变化。
+- `/rtime status`：`钟：1 台（开着 1 台）· 槽位：0`、`灯牌：1 台 · 红石灯：102 盏`、
+  `变化：204 · 无变化：0 · 非法方块：0 · 写入失败：0`。
+- `/rtime off wall2` 后探针：`lit=0`、102 盏灯仍在（`air=0 / other=0`）；`/rtime on wall2` 后恢复 `mismatches=0`。
+- `/rtime remove wall2`：提示已自动关机并清理入队；4 秒后 `cleanup` 为空、`devices.yml` 回到
+  `devices: [] / cleanup-jobs: []`，探针：`air=102 lit=0`。清理队列收敛。
+
+### Folia 26.3-31
+
+- 同样用真实 `/rtime board wall2 at 0 100 0 facing east` 创建（`ACCEPT_BOARD ok=true`，日志
+  `RealTime board 'wall2' ... created ... HHmmss 102 lamps, anchor 0,100,0`）。
+- 跨 2 个区块（`z=0..15` 与 `z=16..22`，两个 region）连续采样全部 `mismatches=0`：
+
+```
+[03:36:29 INFO]: [BoardProbe] PROBE board t=03:36:29 expected=03:36:29 total=102 lit=83 air=0 other=0 unloaded=0 mismatches=0
+[03:36:30 INFO]: [BoardProbe] PROBE board t=03:36:30 expected=03:36:30 total=102 lit=82 air=0 other=0 unloaded=0 mismatches=0
+[03:36:31 INFO]: [BoardProbe] PROBE board t=03:36:31 expected=03:36:31 total=102 lit=72 air=0 other=0 unloaded=0 mismatches=0
+```
+
+- `/rtime off wall2`：`lit=0`、灯体保留；`/rtime on wall2`：恢复 `mismatches=0`。
+- `server.log` 无 `Thread failed main thread check`、无线程归属报错、无异常/ERROR。
+- 早先 seeded 灯牌场景还验证了 `rtime remove` 清理把 102 盏灯全部清成空气（`air=102`）且 `cleanup` 队列清空。
+
+## 过程中发现并修掉的真实问题
+
+**红石灯直驱写入必须 `applyPhysics=false`**。第一次验收用 `setBlockData(..., true)` 时，真实服务器上只有约 15 盏灯保持亮：
+红石灯在收到邻居更新（相邻灯被放置/切换触发）时会按「有没有红石信号」重新计算 `lit`，而直驱灯牌根本没有红石线，
+于是已点亮的灯被邻接更新熄灭。改为 `setBlockData(..., false)` 后 Paper/Folia 均 102/102 精确匹配；
+`RedstoneDeviceManagerBoardTest` 增加了“灯牌写入不得带 physics=true”的回归断言。
+
+## 备注
+
+- 灯牌是插件直驱的，不依赖比较器/解码器/红石传播；在 Folia 上跨区块（region）仍能正确刷新，每个区块独立调度。
+- 结论仅针对 26.3 本轮构建；上游红石/方块 API 行为变化后应重跑本验收。

@@ -4,6 +4,23 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 新增
+
+- **直驱七段红石灯牌 `/rtime board`**：`/rtime board <名字> [second|minute] [at x y z] [facing north|south|east|west]`
+  一条命令建出**插件直接驱动**的七段红石灯牌（红石灯七段，不经过讲台/比较器译码）：`second` 6 位 102 盏灯（23×7）、
+  `minute` 4 位 68 盏灯（15×7），显示与讲台信号等价的时间，不含日期。锚点是灯牌左下角，向右上展开；`off` 熄灭但保留灯体，
+  `on` 恢复，`remove` 进清理队列拆除；灯位计入区域/数量/位置冲突，碰到别人方块不覆盖并报非法方块。
+- 直接驱灯按区块 diff-only 写入，未加载区块跳过并在区块加载后补写；Folia 上灯是独立方块，可跨 region。
+- 状态输出新增 `灯牌：N 台 · 红石灯：K 盏`；`/rtime help board` 与补全已支持。
+
+### 升级须知
+
+- `data/devices.yml` 从 **schema v7 自动迁移到 v8**（启动时写回，保留 `backups/devices.yml.bak`）：旧讲台钟自动补
+  `kind: lectern` / `lamps: []`，无需手动操作；旧版本无法读取 v8 文件，降级前请先还原备份。
+- 新增命令关键字 `board` 成为保留字：如果你已有名为 `board` 的钟/设备，请在 `devices.yml` 中改名后再升级，
+  否则 `/rtime board` 会当成创建灯牌命令而无法直接显示该设备。
+- 无新增配置项（灯牌沿用 `limits.max-devices` / `allowed-areas` / `edit-cooldown-seconds` 与现有权限节点）。
+
 ## [0.11.0]
 
 ### 升级须知

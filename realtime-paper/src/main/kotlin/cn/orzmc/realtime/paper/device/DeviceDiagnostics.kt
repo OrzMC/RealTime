@@ -24,6 +24,10 @@ data class RedstoneDiagnosticsSnapshot(
     val demoBlocksPlaced: Long = 0,
     /** Display blocks removed again when a demo device was disabled or retired. */
     val demoBlocksCleared: Long = 0,
+    /** Configured seven-segment boards. */
+    val configuredBoards: Int = 0,
+    /** Configured redstone lamps across all seven-segment boards. */
+    val configuredLamps: Int = 0,
 )
 
 fun interface DeviceDiagnostics {

@@ -3,8 +3,10 @@ package cn.orzmc.realtime.paper.device
 import cn.orzmc.realtime.core.device.AnalogScale
 import cn.orzmc.realtime.core.device.DemoBlock
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.DisplayLamp
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.core.device.SevenSegmentDisplay
 import cn.orzmc.realtime.core.device.TimeDigits
 import cn.orzmc.realtime.paper.command.RuntimeState
 import cn.orzmc.realtime.paper.scheduler.PaperFoliaScheduler
@@ -16,6 +18,7 @@ import org.bukkit.World
 import org.bukkit.block.BlockFace
 import org.bukkit.block.Lectern
 import org.bukkit.block.data.BlockData
+import org.bukkit.block.data.Lightable
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.world.ChunkLoadEvent
@@ -81,6 +84,7 @@ class RedstoneDeviceManager(
     private var lastSecondEpoch: Long? = null
     private var lastFullCheckEpoch: Long? = null
     private val lastWritten = ConcurrentHashMap<UUID, WrittenFrame>()
+    private val lastLampStates = ConcurrentHashMap<UUID, Array<Boolean?>>()
     private val demoState = ConcurrentHashMap<UUID, Boolean>()
 
     /** Device state captured when a write batch was dispatched. */
@@ -106,6 +110,8 @@ class RedstoneDeviceManager(
             bookWrites = bookWrites.get(),
             demoBlocksPlaced = demoBlocksPlaced.get(),
             demoBlocksCleared = demoBlocksCleared.get(),
+            configuredBoards = devices.count { it.isSevenSegmentBoard },
+            configuredLamps = devices.sumOf { it.lamps.size },
         )
     }
 
@@ -125,6 +131,7 @@ class RedstoneDeviceManager(
             lastSecondEpoch = null
             lastFullCheckEpoch = null
             lastWritten.clear()
+            lastLampStates.clear()
             demoState.clear()
             refreshCurrentFrame(force = true)
         }
@@ -158,6 +165,23 @@ class RedstoneDeviceManager(
                     .filter { it.x shr 4 == chunk.x && it.z shr 4 == chunk.z }
                     .forEach { block -> applyDemoBlock(world, device, block, present = device.enabled) }
             }
+        state.devices
+            .asSequence()
+            .filter { it.worldName == world.name && it.hasLamps }
+            .forEach { device ->
+                val desired = state.boardLampStates(device, frame)
+                val indexes =
+                    device.lamps
+                        .withIndex()
+                        .filter { (_, lamp) -> lamp.x shr 4 == chunk.x && lamp.z shr 4 == chunk.z }
+                        .map { (index, _) -> index }
+                if (indexes.isEmpty()) return@forEach
+                val placeMissing = state.configuration.generalEnabled && state.redstoneConfiguration.enabled
+                indexes.forEach { index ->
+                    applyDisplayLamp(world, device, device.lamps[index], desired[index], placeMissing)
+                }
+                recordLampStates(device, desired, indexes)
+            }
     }
 
     private fun refreshCurrentFrame(force: Boolean) {
@@ -177,7 +201,10 @@ class RedstoneDeviceManager(
         if (fullCheckDue) lastFullCheckEpoch = epochSecond
         if (!force && (!state.configuration.generalEnabled || !state.redstoneConfiguration.enabled)) return
 
-        if (force || fullCheckDue) lastWritten.clear()
+        if (force || fullCheckDue) {
+            lastWritten.clear()
+            lastLampStates.clear()
+        }
         val resolutions =
             buildSet {
                 if (secondChanged || fullCheckDue) add(OutputResolution.SECOND)
@@ -185,6 +212,7 @@ class RedstoneDeviceManager(
             }
         val frame = TimeDigits.of(snapshot.zonedDateTime.toLocalTime())
         scheduleOutputs(state, frame, resolutions, includeDisabled = force)
+        scheduleDisplayLamps(state, frame, resolutions, includeDisabled = force)
         if (force || fullCheckDue) scheduleDemoBlocks(state, includeDisabled = force)
     }
 
@@ -300,7 +328,204 @@ class RedstoneDeviceManager(
             .asSequence()
             .filter { includeDisabled || it.enabled }
             .filter { it.resolution in resolutions }
+            .filter { it.outputs.isNotEmpty() }
             .forEach { device -> scheduleDeviceOutputs(state, frame, device) }
+    }
+
+    /** Desired lit state of every lamp on a seven-segment board. */
+    private fun RuntimeState.boardLampStates(
+        device: RedstoneDevice,
+        frame: TimeDigits,
+    ): BooleanArray {
+        val off = !configuration.generalEnabled || !redstoneConfiguration.enabled || !device.enabled
+        if (off) return BooleanArray(device.lamps.size) { false }
+        val digits = frame.values(device.resolution)
+        return BooleanArray(device.lamps.size) { index ->
+            val lamp = device.lamps[index]
+            SevenSegmentDisplay.isLit(digits[lamp.digit], lamp.segment)
+        }
+    }
+
+    /**
+     * Toggles the directly driven lamps of seven-segment boards.
+     *
+     * Only lamps whose desired state differs from the last applied frame are
+     * dispatched, grouped per chunk/region because lamps are independent blocks and
+     * need no cross-region redstone propagation. A forced refresh or the periodic
+     * full check re-reads every lamp so manual edits are noticed and repaired; a
+     * disabled board goes dark without removing its lamps.
+     */
+    private fun scheduleDisplayLamps(
+        state: RuntimeState,
+        frame: TimeDigits,
+        resolutions: Set<OutputResolution>,
+        includeDisabled: Boolean,
+    ) {
+        state.devices
+            .asSequence()
+            .filter { it.hasLamps && it.resolution in resolutions }
+            .filter { includeDisabled || it.enabled }
+            .forEach { device -> scheduleDeviceLamps(state, frame, device) }
+    }
+
+    private fun scheduleDeviceLamps(
+        state: RuntimeState,
+        frame: TimeDigits,
+        device: RedstoneDevice,
+    ) {
+        val desired = state.boardLampStates(device, frame)
+        val previous = lastLampStates[device.id]
+        val changedIndexes =
+            if (previous == null || previous.size != desired.size) {
+                device.lamps.indices.toList()
+            } else {
+                desired.indices.filter { index -> previous[index] != desired[index] }
+            }
+        if (changedIndexes.isEmpty()) return
+        val world =
+            server.getWorld(device.worldName)
+                ?: run {
+                    if (warnedWorlds.add(device.worldName)) {
+                        logger.warning(
+                            "RealTime board '${device.name}' references an unloaded or missing world " +
+                                device.worldName + ".",
+                        )
+                    }
+                    return
+                }
+        changedIndexes
+            .groupBy { index ->
+                val lamp = device.lamps[index]
+                (lamp.x shr 4) to (lamp.z shr 4)
+            }.forEach { (chunk, indexes) ->
+                val anchor = device.lamps[indexes.first()]
+                val location = Location(world, anchor.x.toDouble(), anchor.y.toDouble(), anchor.z.toDouble())
+                scheduler.runRegion(location) { target ->
+                    val targetWorld = target.world ?: return@runRegion
+                    if (!targetWorld.isChunkLoaded(chunk.first, chunk.second)) {
+                        unloadedChunkSkips.addAndGet(indexes.size.toLong())
+                        return@runRegion
+                    }
+                    val currentState = stateProvider()
+                    val currentDevice = currentState.devices.firstOrNull { it.id == device.id }
+                    if (
+                        currentDevice == null ||
+                        !currentDevice.hasLamps ||
+                        currentDevice.lamps.size != device.lamps.size ||
+                        indexes.any { index -> currentDevice.lamps[index] != device.lamps[index] }
+                    ) {
+                        staleOutputUpdates.addAndGet(indexes.size.toLong())
+                        return@runRegion
+                    }
+                    val effective =
+                        if (currentState === state) {
+                            desired
+                        } else {
+                            currentState.boardLampStates(
+                                currentDevice,
+                                TimeDigits.of(currentState.timeService.now().toLocalTime()),
+                            )
+                        }
+                    indexes.forEach { index ->
+                        applyDisplayLamp(
+                            targetWorld,
+                            currentDevice,
+                            currentDevice.lamps[index],
+                            effective[index],
+                            placeMissing = currentState.configuration.generalEnabled && currentState.redstoneConfiguration.enabled,
+                        )
+                    }
+                    recordLampStates(currentDevice, effective, indexes)
+                }
+            }
+    }
+
+    private fun recordLampStates(
+        device: RedstoneDevice,
+        desired: BooleanArray,
+        indexes: List<Int>,
+    ) {
+        lastLampStates.compute(device.id) { _, previous ->
+            val updated =
+                if (previous == null || previous.size != desired.size) {
+                    arrayOfNulls<Boolean>(desired.size)
+                } else {
+                    previous.copyOf()
+                }
+            indexes.forEach { index -> updated[index] = desired[index] }
+            updated
+        }
+    }
+
+    private fun applyDisplayLamp(
+        world: World,
+        device: RedstoneDevice,
+        lamp: DisplayLamp,
+        lit: Boolean,
+        placeMissing: Boolean,
+    ) {
+        outputChecks.incrementAndGet()
+        try {
+            val block = world.getBlockAt(lamp.x, lamp.y, lamp.z)
+            when (block.type) {
+                Material.AIR -> {
+                    if (!placeMissing) {
+                        // Redstone module off: never place new lamps, only settle existing ones.
+                        unchangedOutputs.incrementAndGet()
+                        return
+                    }
+                    // Direct-driven lamps must not run neighbour updates: a redstone
+                    // lamp recalculates `lit` from redstone power on a neighbour change,
+                    // which would extinguish it because this board has no wiring.
+                    block.setBlockData(blockDataFactory("minecraft:redstone_lamp[lit=$lit]"), false)
+                    powerChanges.incrementAndGet()
+                }
+                Material.REDSTONE_LAMP -> {
+                    val data = block.blockData
+                    val lightable = data as? Lightable
+                    if (lightable == null) {
+                        invalidDisplayLamp(device, lamp, world, "does not expose a lightable state")
+                        return
+                    }
+                    if (lightable.isLit == lit) {
+                        unchangedOutputs.incrementAndGet()
+                        return
+                    }
+                    val updated = data.clone() as Lightable
+                    updated.isLit = lit
+                    block.setBlockData(updated as BlockData, false)
+                    powerChanges.incrementAndGet()
+                }
+                else ->
+                    invalidDisplayLamp(
+                        device,
+                        lamp,
+                        world,
+                        "is ${block.type}, expected AIR or ${Material.REDSTONE_LAMP}",
+                    )
+            }
+        } catch (exception: Exception) {
+            writeFailures.incrementAndGet()
+            logger.warning(
+                "RealTime board '${device.name}' lamp at " +
+                    "${world.name}:${lamp.x},${lamp.y},${lamp.z} failed: ${exception.message}",
+            )
+        }
+    }
+
+    private fun invalidDisplayLamp(
+        device: RedstoneDevice,
+        lamp: DisplayLamp,
+        world: World,
+        detail: String,
+    ) {
+        invalidOutputBlocks.incrementAndGet()
+        if (warnedOutputs.add("lamp:${device.id}:${lamp.x},${lamp.y},${lamp.z}")) {
+            logger.warning(
+                "RealTime board '${device.name}' lamp at " +
+                    "${world.name}:${lamp.x},${lamp.y},${lamp.z} $detail.",
+            )
+        }
     }
 
     private fun scheduleDeviceOutputs(
@@ -418,10 +643,10 @@ class RedstoneDeviceManager(
         frame: TimeDigits,
     ): List<Int> {
         val off = !configuration.generalEnabled || !redstoneConfiguration.enabled || !device.enabled
-        return if (off) {
-            List(device.outputCount) { AnalogScale.NO_BOOK }
-        } else {
-            frame.values(device.resolution)
+        return when {
+            device.isSevenSegmentBoard -> emptyList()
+            off -> List(device.outputs.size) { AnalogScale.NO_BOOK }
+            else -> frame.values(device.resolution)
         }
     }
 
