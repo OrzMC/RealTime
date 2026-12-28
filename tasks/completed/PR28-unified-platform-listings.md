@@ -1,8 +1,8 @@
 # PR28 — 平台发布文案单一事实源与一致性闸门
 
-> 状态：implemented · locally verified · live pages synced；待 CI 全绿 + 人工审查合并
+> 状态：merged — PR #109（squash `effaaec`，CI 10/10 全绿）
 >
-> 完成后整体移动到 `tasks/completed/` 并把状态改成 `merged`（或 `released`），证据栏填真实命令输出 / 单测名 / CI job。
+> 契约归档：`tasks/completed/`，证据见下文。
 
 ## 目标
 
@@ -42,22 +42,23 @@ Hangar 与 Modrinth 的一句话简介、长描述只维护**一份**权威内�
 
 ## 验收标准
 
-1. [ ] 离线：`platform-listings.md` 只有一组权威 summary/body；两个同步脚本和审计脚本用同一 `platform-listing.py` 解析。
-2. [ ] 离线：`scripts/verify.sh` 通过；`distribution-check.sh` 在权威文案缺少某个 `CommandSyntax` 命令词时失败（负向测试）。
-3. [ ] 同步：`platform-sync.sh` 本地可推送（或在无凭据时明确 skip）；读回不一致时非 0。
-4. [ ] 审计：`platform-audit.sh --version X.Y.Z` 逐字核对 Hangar/Modrinth 摘要与正文；检查 Hangar 最新版本为预期版本/Release/26.3/sha 与 GitHub 一致；检查 Modrinth 项目状态为 approved 且最新版本可对齐（当前 rejected 会明确失败）；本地测试证明漂移会失败。
-5. [ ] 发布流程：`release.yml` 在发布版本后调用 `platform-sync.sh` + `platform-audit.sh --version`，同步/审计失败不再被 `continue-on-error` 吞掉；`distribution-check.sh` 检查接线。
-6. [ ] 文档/CHANGELOG 更新；PR 合并后把契约移入 `tasks/completed/` 并记录证据。
+1. [x] 离线：`platform-listings.md` 只有一组权威 summary/body；两个同步脚本和审计脚本用同一 `platform-listing.py` 解析。
+2. [x] 离线：`scripts/verify.sh` 通过；`distribution-check.sh` 在权威文案缺少某个 `CommandSyntax` 命令词时失败（负向测试）。
+3. [x] 同步：`platform-sync.sh` 本地可推送（或在无凭据时明确 skip）；读回不一致时非 0。
+4. [x] 审计：`platform-audit.sh --version X.Y.Z` 逐字核对 Hangar/Modrinth 摘要与正文；检查 Hangar 最新版本为预期版本/Release/26.3/sha 与 GitHub 一致；检查 Modrinth 项目状态为 approved 且最新版本可对齐（当前 rejected 会明确失败）；本地测试证明漂移会失败。
+5. [x] 发布流程：`release.yml` 在发布版本后调用 `platform-sync.sh` + `platform-audit.sh --version`，同步/审计失败不再被 `continue-on-error` 吞掉；`distribution-check.sh` 检查接线。
+6. [x] 文档/CHANGELOG 更新；PR 合并后把契约移入 `tasks/completed/` 并记录证据。
 
 ## 证据
 
 | 项 | 结果 | 时间 |
 |---|---|---|
 | `./scripts/verify.sh` | 全绿（321 tests；含 `distribution-check` / `test-release-scripts` 新负向用例） | 2026-12-28 |
-| PR CI（job 列表） |  |  |
-| 实时平台同步/审计 | 本地已推送：Hangar 主页 4,040 chars 读回一致；Modrinth description 102 / body 4,028 chars 读回一致；`platform-audit.sh --version 0.12.0` 正确报出 3 项待处理：Hangar Description 仍为旧 112 chars（无 API，需网页改）、Modrinth `status=rejected`（需 dashboard 重新提交）、Modrinth versions 404（由 rejected 引起） | 2026-12-28 |
-| 合并提交 |  |  |
+| PR CI（job 列表） | PR #109 10/10 全绿：validate, verify, smoke (paper), smoke (folia), cleanup-smoke (paper), cleanup-smoke (folia), update-smoke (paper), update-smoke (folia), placeholderapi-smoke (paper), placeholderapi-smoke (folia) | 2026-12-28 |
+| 实时平台同步/审计 | 本地已推送：Hangar 主页与 Modrinth description 102 / body 4,028 读回一致。维护者已手工修正 Hangar Description（102 字符，与权威源逐字一致），`platform-audit.sh --version 0.12.0` 对 Hangar 全部通过（简介、主页正文、9 个版本、最新 0.12.0/Release/26.3/sha256/版本描述 1,815 字符）；Modrinth summary/body/categories/license/source/game_versions/loaders 均通过，项目 `status=rejected` 处理中，故审计只剩 status rejected 与 versions 404 两项失败 | 2026-12-28 |
+| 合并提交 | `effaaec` feat(platform): 统一 Hangar/Modrinth 发布文案源并加发布后强制审计 (#109) | 2026-12-28 |
 
 ## 后续
 
-- 维护者按新权威文案更新 Hangar 网页 Description（无 API）并在 Modrinth dashboard 处理 rejected 项目；之后 `platform-audit.sh` 应为全绿。
+- Hangar Description 已修复并纳入审计通过。
+- Modrinth 项目 `status=rejected` 由维护者处理中；恢复 `approved` 后重跑 `MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.12.0`，应全绿（届时版本列表也可读，需确认最新版本为 0.12.0 且文件大小一致）。
