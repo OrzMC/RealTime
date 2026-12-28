@@ -4,6 +4,12 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 修复
+
+- **`/rtime ` 顶层 Tab 补全不再混入设备名**：顶层只补全固定动词（按权限过滤），钟名只在 `on` / `off` / `place` / `remove`
+  后补全；`/rtime <钟名>` 仍可直接输入，`/rtime` 概览里的钟名改为可点击填入 `/rtime <钟名>`。设备数增多时顶层补全
+  列表保持固定长度。
+
 ### 内部（发布与文档，不影响服内行为）
 
 - **平台发布文案单一事实源 + 强制审计**：`docs/operations/platform-listings.md` 收敛为 Hangar/Modrinth 共用的唯一摘要与长描述（带明确标记区），历史审计移到 `platform-audit-log.md`；

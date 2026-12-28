@@ -16,11 +16,13 @@ data class CompletionDevice(
  * Tab completion for `/rtime`, written as a pure function of the arguments, the
  * clocks and the sender's permissions.
  *
- * Completion mirrors the grammar exactly: the first token is a verb or a clock
- * name, `create` completes its option keywords and their values, and every verb
- * that takes a clock completes clock names before anything else. Suggestions are
- * filtered by the same permission the command itself checks, so completion never
- * offers something that would be refused.
+ * Completion mirrors the grammar: the first token is a fixed verb list, `create`
+ * completes its option keywords and their values, and every verb that takes a clock
+ * completes clock names before anything else. Clock names are dynamic data and must
+ * never be added to the top-level verb list (`max-devices` can be 50 and would grow
+ * the list without bound); `/rtime <name>` remains accepted when typed by hand.
+ * Suggestions are filtered by the same permission the command itself checks, so
+ * completion never offers something that would be refused.
  */
 object CommandCompletion {
     private val FACINGS = listOf("north", "south", "east", "west")
@@ -42,7 +44,6 @@ object CommandCompletion {
         if (typed.isEmpty()) {
             val verbs =
                 buildList {
-                    if (hasPermission(RealTimeCommandHandler.VIEW_PERMISSION)) addAll(deviceNames())
                     if (hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) {
                         add(CommandSyntax.CREATE)
                         add(CommandSyntax.BOARD)

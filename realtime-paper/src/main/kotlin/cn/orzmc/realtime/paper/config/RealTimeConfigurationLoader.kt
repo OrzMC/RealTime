@@ -358,7 +358,8 @@ class RealTimeConfigurationLoader {
                     "{prefix}&7不带参数=查看队列；任务 ID 可只写前几位；&fretry&7/&fdismiss&7 需要 &frealtime.device.retire&7。",
                 "command.help.update-note" to "{prefix}&7只下载到 &fplugins/update/&7，重启服务器后才生效。",
                 "command.help.footer" to
-                    "{prefix}&7名字、槽位号、清理任务 ID 都能 Tab 补全；&f/rtime help <动词>&7 只看一条；" +
+                    "{prefix}&7顶层只补全动词；钟名在 &fon/off/place/remove&7 后补全（也可点 &f/rtime&7 概览里的名字）；" +
+                    "槽位号、清理任务 ID 同样可补全；&f/rtime help <动词>&7 只看一条；" +
                     "&fmanual &7建一台自己摆位的钟，&fnodisplay &7不放比较器/灯。",
                 "command.update.checking" to "{prefix}&7正在检查新版本…",
                 "command.update.downloading" to "{prefix}&7正在下载新版本…",

@@ -778,16 +778,36 @@ class RealTimeCommandHandlerTest {
     }
 
     @Test
-    fun `completion offers verbs, clock names and slot numbers`() {
+    fun `completion offers verbs at top level and clock names after verbs`() {
         val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = false)))
         val target = target(VIEW, EDIT, TOGGLE)
         val handler = handler(administration = administration)
 
         assertTrue(handler.complete(target, arrayOf("")).contains("create"))
-        assertTrue(handler.complete(target, arrayOf("")).contains("lobby"))
+        assertTrue(!handler.complete(target, arrayOf("")).contains("lobby"))
         assertEquals(listOf("lobby"), handler.complete(target, arrayOf("off", "")))
+        assertEquals(listOf("lobby"), handler.complete(target, arrayOf("on", "")))
+        assertEquals(listOf("lobby"), handler.complete(target, arrayOf("place", "")))
         assertTrue(handler.complete(target, arrayOf("place", "lobby", "")).contains("3"))
         assertTrue(handler.complete(target, arrayOf("create", "wall", "")).contains("manual"))
+    }
+
+    @Test
+    fun `overview rows suggest the shorthand clock command when clicked`() {
+        val administration = RecordingDeviceAdministration(listOf(clock("lobby", enabled = true)))
+        val target = target(VIEW, EDIT)
+        val handler = handler(administration = administration)
+
+        handler.execute(target, emptyArray())
+
+        val clicks = target.components.mapNotNull { it.clickEvent() }
+        assertTrue(
+            clicks.contains(
+                net.kyori.adventure.text.event.ClickEvent
+                    .suggestCommand("/rtime lobby"),
+            ),
+            clicks.toString(),
+        )
     }
 
     /** The real texts, so assertions can look at what an operator actually sees. */
