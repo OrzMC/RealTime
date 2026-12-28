@@ -4,6 +4,14 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+## [0.13.0]
+
+### 升级须知
+
+- 无数据格式（schema v8）、配置键或权限节点变更，无需迁移；已有钟/灯牌与 `/rtime <钟名>` 继续可用。
+- `/rtime ` 顶层 Tab 补全只列固定动词，不再把设备名混进命令列表；钟名仍在 `on` / `off` / `place` / `remove` 后补全，
+  `/rtime` 概览里的钟名可点击填入 `/rtime <钟名>`。
+
 ### 修复
 
 - **`/rtime ` 顶层 Tab 补全不再混入设备名**：顶层只补全固定动词（按权限过滤），钟名只在 `on` / `off` / `place` / `remove`
@@ -13,7 +21,6 @@ All notable changes to RealTime are documented here. Release automation requires
 ### 内部（发布与文档，不影响服内行为）
 
 - **项目图标更新**：采用像素化表盘与红石信号的简洁原创标志，SVG 源和 512 × 512 PNG 同步更新；不影响插件行为。
-
 - **平台发布文案单一事实源 + 强制审计**：`docs/operations/platform-listings.md` 收敛为 Hangar/Modrinth 共用的唯一摘要与长描述（带明确标记区），历史审计移到 `platform-audit-log.md`；
   新增 `scripts/platform-listing.py` 统一解析、`scripts/platform-sync.sh` 统一重试推送；`hangar-page.sh`/`modrinth-page.sh` 改用同一解析且读回不一致直接失败；
   `platform-audit.sh` 改为逐字比对两平台摘要/正文、检查项目状态与最新版本/资产哈希（Modrinth rejected/draft/processing 会明确失败）；
