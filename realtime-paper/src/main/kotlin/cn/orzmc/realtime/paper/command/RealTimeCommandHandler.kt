@@ -217,7 +217,7 @@ class RealTimeCommandHandler(
         )
         if (device.isSevenSegmentBoard) {
             target.sendMessage(
-                state.messages.render("command.device.board", mapOf("lamps" to device.lamps.size.toString())),
+                state.messages.render("command.device.board", mapOf("lamps" to device.segmentCount.toString())),
             )
         } else {
             target.sendMessage(
@@ -393,7 +393,8 @@ class RealTimeCommandHandler(
         val axis = spec.facing ?: placement.axis ?: LayoutAxis.X_PLUS
         val name = invocation.name ?: nextBoardName(administration.list())
         val lamps = SevenSegmentDisplay.layout(spec.resolution, axis, origin.x, origin.y, origin.z)
-        val marker = SevenSegmentDisplay.frontMarker(axis, origin.x, origin.y, origin.z)
+        val colons = SevenSegmentDisplay.colons(spec.resolution, axis, origin.x, origin.y, origin.z)
+        val backing = SevenSegmentDisplay.backing(spec.resolution, axis, origin.x, origin.y, origin.z)
         if (!acquireEditSlot(target, state)) return
 
         runCatching {
@@ -403,17 +404,18 @@ class RealTimeCommandHandler(
                     worldName = worldName,
                     resolution = spec.resolution,
                     outputs = emptyList(),
-                    demoBlocks = listOf(marker),
+                    demoBlocks = backing,
                     enabled = true,
                     kind = DeviceKind.SEVEN_SEGMENT,
                     lamps = lamps,
+                    colons = colons,
                 ),
             )
         }.fold(
             onSuccess = { device ->
                 logger?.info(
                     "RealTime board '${device.name}' (${device.id}) created by ${target.actorName}: " +
-                        "${device.worldName} ${device.resolution.label} ${device.lamps.size} segments, anchor " +
+                        "${device.worldName} ${device.resolution.label} ${device.segmentCount} segments, anchor " +
                         "${origin.x},${origin.y},${origin.z}",
                 )
                 target.sendMessage(
@@ -422,7 +424,7 @@ class RealTimeCommandHandler(
                         mapOf(
                             "name" to device.name,
                             "resolution" to device.resolution.label,
-                            "lamps" to device.lamps.size.toString(),
+                            "lamps" to device.segmentCount.toString(),
                             "state" to deviceStateLabel(state, device.enabled),
                         ),
                     ),

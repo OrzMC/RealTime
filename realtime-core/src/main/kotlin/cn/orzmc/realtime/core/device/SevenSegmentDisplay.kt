@@ -11,33 +11,66 @@ enum class SevenSegment {
     G,
 }
 
+/** A display cell or block that lives on the board's plane. */
+interface DisplayCell {
+    val x: Int
+    val y: Int
+    val z: Int
+}
+
 /**
- * One redstone lamp of a direct-driven seven-segment display.
+ * One segment cell of a direct-driven seven-segment display.
  *
- * [digit] is the clock digit this lamp belongs to (hour first, matching
- * [TimeDigits]); [segment] is the segment it lights. The plugin writes the lamp's
- * lit state directly, so one digit is one physical 3×7 grid of redstone lamps.
+ * [digit] is the clock digit this cell belongs to (hour first, matching
+ * [TimeDigits]); [segment] is the segment it lights. Lit cells are glowing
+ * redstone lamps, dark cells are black concrete, written directly by the plugin.
  */
 data class DisplayLamp(
     val digit: Int,
     val segment: SevenSegment,
-    val x: Int,
-    val y: Int,
-    val z: Int,
-)
+    override val x: Int,
+    override val y: Int,
+    override val z: Int,
+) : DisplayCell
+
+/** Upper or lower dot of a blinking `:` separator. */
+enum class ColonDot {
+    TOP,
+    BOTTOM,
+}
 
 /**
- * Geometry and digit patterns of the direct-driven redstone-lamp display.
+ * One dot of a `:` separator between two digit pairs.
+ *
+ * [separator] is 1 for the colon between hour and minute, 2 for the one between
+ * minute and second. All colons blink together (on/off every half second).
+ */
+data class DisplayColon(
+    val separator: Int,
+    val dot: ColonDot,
+    override val x: Int,
+    override val y: Int,
+    override val z: Int,
+) : DisplayCell
+
+/**
+ * Geometry and digit patterns of the direct-driven seven-segment display.
  *
  * Each digit is a classic 3-wide × 7-tall seven-segment cell (3-block horizontal
- * segments, 2-block vertical sides, 17 lamps per digit); digits sit side by side
- * with one empty column between them. A lamp's placement never depends on the
- * time: the plugin builds the whole grid once and only toggles `lit` afterwards.
+ * segments, 2-block vertical sides, 17 cells per digit). Digits within one pair
+ * (`HH`, `MM`, `SS`) have one empty column between them; between pairs there is a
+ * 1-column colon zone flanked by one empty column on each side, so the rendered
+ * time reads `HH:MM:SS` (or `HH:MM`). A cell's placement never depends on time:
+ * the plugin builds the grid once and only toggles each cell afterwards.
  *
- * The anchor is the **bottom-left** lamp of the display as the viewer sees it:
+ * The anchor is the **bottom-left** cell of the display as the viewer sees it:
  * columns grow to the viewer's right and rows grow upward (world `y` + 0 … + 6).
  * `axis` is the direction the viewer faces when looking at the display
  * ([LayoutAxis.fromFacing]), matching how `create` reads `facing`.
+ *
+ * Behind the cell plane sits a full one-block-thick backing panel
+ * ([backing]); it hides the lamp backs (so front/back are unambiguous) and gives
+ * the digits a dark recessed backdrop.
  */
 object SevenSegmentDisplay {
     /** Horizontal cells of one digit, left to right. */
@@ -46,8 +79,11 @@ object SevenSegmentDisplay {
     /** Vertical cells of one digit, top to bottom. */
     const val DIGIT_HEIGHT: Int = 7
 
-    /** Empty columns between two neighbouring digits. */
+    /** Empty columns between two neighbouring digits of the same pair. */
     const val DIGIT_GAP: Int = 1
+
+    /** Columns reserved between digit pairs: gap + colon column + gap. */
+    const val COLON_ZONE: Int = 3
 
     /** Redstone lamps placed per digit: 3 horizontal segments × 3 + 4 vertical × 2. */
     const val LAMPS_PER_DIGIT: Int = 17
@@ -56,13 +92,21 @@ object SevenSegmentDisplay {
     const val ACTIVE_DATA: String = "minecraft:redstone_lamp[lit=true]"
 
     /**
-     * Block state of an unlit segment: black concrete instead of an unlit redstone
-     * lamp, so daylight contrast stays high (a dark segment against a bright lamp).
+     * Block state of a dark segment/cell: black concrete instead of an unlit
+     * redstone lamp, so daylight contrast stays high (dark against bright lamp).
      */
     const val INACTIVE_DATA: String = "minecraft:black_concrete"
 
+    /** Aesthetic dark backing material placed one block behind the cell plane. */
+    const val BACKING_DATA: String = "minecraft:deepslate_tiles"
+
     /** Materials an existing segment cell may have before the plugin owns it. */
     val SEGMENT_MATERIALS: Set<String> = setOf("minecraft:redstone_lamp", "minecraft:black_concrete")
+
+    private const val PAIR_WIDTH: Int = DIGIT_WIDTH * 2 + DIGIT_GAP
+
+    /** Distance from the start of one digit pair to the start of the next. */
+    private const val PAIR_STRIDE: Int = PAIR_WIDTH + COLON_ZONE
 
     private val SEGMENT_CELLS: Map<SevenSegment, List<Pair<Int, Int>>> =
         mapOf(
@@ -110,7 +154,7 @@ object SevenSegmentDisplay {
             "Every seven-segment must define its cells"
         }
         require(SEGMENT_CELLS.values.sumOf { it.size } == LAMPS_PER_DIGIT) {
-            "A digit must contain exactly $LAMPS_PER_DIGIT lamps"
+            "A digit must contain exactly $LAMPS_PER_DIGIT cells"
         }
         require(
             SEGMENT_CELLS.values
@@ -140,44 +184,32 @@ object SevenSegmentDisplay {
         segment: SevenSegment,
     ): Boolean = segment in litSegments(digit)
 
-    /**
-     * One front-face marker placed beside the bottom-left cell so a free-standing
-     * board is visibly one-sided: the button exists only on the viewer's side.
-     */
-    fun frontMarker(
-        axis: LayoutAxis,
-        originX: Int,
-        originY: Int,
-        originZ: Int,
-    ): DemoBlock {
-        val front =
-            when (axis) {
-                // `axis` is the direction the viewer faces; the front normal points
-                // back towards the viewer. The button faces the viewer as well.
-                LayoutAxis.X_PLUS -> Triple(-1, 0, "west")
-                LayoutAxis.X_MINUS -> Triple(1, 0, "east")
-                LayoutAxis.Z_PLUS -> Triple(0, -1, "north")
-                LayoutAxis.Z_MINUS -> Triple(0, 1, "south")
-            }
-        return DemoBlock(
-            originX + front.first,
-            originY,
-            originZ + front.second,
-            "minecraft:stone_button[face=wall,facing=${front.third}]",
-        )
-    }
-
-    /** Width of a complete display in blocks (all digits and gaps). */
+    /** Width of a complete display in blocks (digits, gaps and colon zones). */
     fun width(resolution: OutputResolution): Int {
-        val digits = resolution.digitCount
-        return digits * DIGIT_WIDTH + (digits - 1) * DIGIT_GAP
+        val pairs = resolution.digitCount / 2
+        return pairs * PAIR_WIDTH + (pairs - 1) * COLON_ZONE
     }
 
-    /** Lamps needed for a complete display of [resolution]. */
+    /** Segment cells needed for a complete display of [resolution] (digits only). */
     fun lampCount(resolution: OutputResolution): Int = resolution.digitCount * LAMPS_PER_DIGIT
 
+    /** Colon dots of a complete display of [resolution]. */
+    fun colonCount(resolution: OutputResolution): Int {
+        val separators = resolution.digitCount / 2 - 1
+        return separators * 2
+    }
+
+    /** All dynamic cells of a display: segment cells + colon dots. */
+    fun segmentCount(resolution: OutputResolution): Int = lampCount(resolution) + colonCount(resolution)
+
+    /** First column (0-based) of [digit] inside the resolved layout. */
+    fun digitStartColumn(digit: Int): Int = (digit / 2) * PAIR_STRIDE + (digit % 2) * (DIGIT_WIDTH + DIGIT_GAP)
+
+    /** Column (0-based) of the colon after digit pair [separator] (1-based). */
+    fun colonColumn(separator: Int): Int = separator * PAIR_STRIDE - 2
+
     /**
-     * Lamps of a complete display for [resolution], anchored at bottom-left
+     * Segment cells of a complete display for [resolution], anchored at bottom-left
      * ([originX], [originY], [originZ]) and growing to the viewer's right/up.
      */
     fun layout(
@@ -187,16 +219,10 @@ object SevenSegmentDisplay {
         originY: Int,
         originZ: Int,
     ): List<DisplayLamp> {
-        val step =
-            when (axis) {
-                LayoutAxis.X_PLUS -> 0 to 1
-                LayoutAxis.X_MINUS -> 0 to -1
-                LayoutAxis.Z_PLUS -> -1 to 0
-                LayoutAxis.Z_MINUS -> 1 to 0
-            }
+        val step = horizontalStep(axis)
         return buildList {
             for (digit in 0 until resolution.digitCount) {
-                val leftColumn = digit * (DIGIT_WIDTH + DIGIT_GAP)
+                val leftColumn = digitStartColumn(digit)
                 for (segment in SevenSegment.entries) {
                     for ((column, rowFromTop) in SEGMENT_CELLS.getValue(segment)) {
                         val offset = leftColumn + column
@@ -215,4 +241,84 @@ object SevenSegmentDisplay {
             }
         }
     }
+
+    /**
+     * Colon dots of a complete display for [resolution], positioned between digit
+     * pairs (`HH:MM`, `HH:MM:SS`). Dots sit on rows 2 and 4 of the 7-row cell grid.
+     */
+    fun colons(
+        resolution: OutputResolution,
+        axis: LayoutAxis,
+        originX: Int,
+        originY: Int,
+        originZ: Int,
+    ): List<DisplayColon> {
+        val step = horizontalStep(axis)
+        val separators = resolution.digitCount / 2 - 1
+        return buildList {
+            for (separator in 1..separators) {
+                val column = colonColumn(separator)
+                for ((dot, rowFromTop) in listOf(ColonDot.TOP to 2, ColonDot.BOTTOM to 4)) {
+                    val height = DIGIT_HEIGHT - 1 - rowFromTop
+                    add(
+                        DisplayColon(
+                            separator = separator,
+                            dot = dot,
+                            x = originX + column * step.first,
+                            y = originY + height,
+                            z = originZ + column * step.second,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Full one-block-deep backing panel behind the display rectangle.
+     *
+     * One layer opposite the viewer, covering the whole width × 7 height, so the
+     * back side is a clean dark panel (no mirrored digits) and front gaps show a
+     * dark recessed backdrop. When the board is mounted on an existing wall those
+     * positions already contain wall blocks; the manager leaves them untouched.
+     */
+    fun backing(
+        resolution: OutputResolution,
+        axis: LayoutAxis,
+        originX: Int,
+        originY: Int,
+        originZ: Int,
+    ): List<DemoBlock> {
+        val step = horizontalStep(axis)
+        val behind =
+            when (axis) {
+                LayoutAxis.X_PLUS -> 1 to 0
+                LayoutAxis.X_MINUS -> -1 to 0
+                LayoutAxis.Z_PLUS -> 0 to 1
+                LayoutAxis.Z_MINUS -> 0 to -1
+            }
+        return buildList {
+            for (column in 0 until width(resolution)) {
+                for (rowFromTop in 0 until DIGIT_HEIGHT) {
+                    val height = DIGIT_HEIGHT - 1 - rowFromTop
+                    add(
+                        DemoBlock(
+                            x = originX + column * step.first + behind.first,
+                            y = originY + height,
+                            z = originZ + column * step.second + behind.second,
+                            data = BACKING_DATA,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun horizontalStep(axis: LayoutAxis): Pair<Int, Int> =
+        when (axis) {
+            LayoutAxis.X_PLUS -> 0 to 1
+            LayoutAxis.X_MINUS -> 0 to -1
+            LayoutAxis.Z_PLUS -> -1 to 0
+            LayoutAxis.Z_MINUS -> 1 to 0
+        }
 }

@@ -26,8 +26,10 @@ class RedstoneDevice(
      */
     val demoBlocks: List<DemoBlock> = emptyList(),
     val kind: DeviceKind = DeviceKind.LECTERN,
-    /** Redstone lamps of a seven-segment board; empty for a lectern device. */
+    /** Segment cells of a seven-segment board; empty for a lectern device. */
     val lamps: List<DisplayLamp> = emptyList(),
+    /** Blinking `:` separator dots of a seven-segment board. */
+    val colons: List<DisplayColon> = emptyList(),
 ) {
     val outputs: List<DeviceOutput> = outputs.sortedBy(DeviceOutput::bitIndex)
 
@@ -50,6 +52,10 @@ class RedstoneDevice(
     /** True when this device directly drives redstone lamps. */
     val hasLamps: Boolean
         get() = lamps.isNotEmpty()
+
+    /** Dynamic segment cells of this device (segment cells + colon dots). */
+    val segmentCount: Int
+        get() = lamps.size + colons.size
 
     init {
         require(name.isNotBlank()) { "Device name must not be blank" }
@@ -77,11 +83,16 @@ class RedstoneDevice(
             require(this.demoBlocks.none { Triple(it.x, it.y, it.z) in lampPositions }) {
                 "Device display blocks must not overlap display lamps"
             }
+            val cellPositions = lampPositions + colons.map { Triple(it.x, it.y, it.z) }
+            require(this.demoBlocks.none { Triple(it.x, it.y, it.z) in cellPositions }) {
+                "Device display blocks must not overlap display cells"
+            }
         }
     }
 
     private fun validateLectern() {
         require(lamps.isEmpty()) { "A lectern device must not define display lamps" }
+        require(colons.isEmpty()) { "A lectern device must not define display colons" }
         val expected = resolution.digitCount
         require(outputs.size == expected) {
             "A ${resolution.configValue}-resolution device must define exactly $expected outputs (${resolution.label})"
@@ -97,13 +108,14 @@ class RedstoneDevice(
 
     private fun validateSevenSegment() {
         require(outputs.isEmpty()) { "A seven-segment board must not define lectern outputs" }
-        require(demoBlocks.size <= 1) { "A seven-segment board may define at most one front marker" }
         require(lamps.isNotEmpty()) { "A seven-segment board must define its lamps" }
         require(lamps.all { it.digit in 0 until resolution.digitCount }) {
             "Display lamp digit must be between 0 and ${resolution.digitCount - 1}"
         }
-        require(lamps.map { Triple(it.x, it.y, it.z) }.toSet().size == lamps.size) {
-            "Display lamp positions must be unique"
+        require(
+            (lamps.map { Triple(it.x, it.y, it.z) } + colons.map { Triple(it.x, it.y, it.z) }).toSet().size == lamps.size + colons.size,
+        ) {
+            "Display cell positions must be unique"
         }
         val digits = 0 until resolution.digitCount
         require(digits.all { digit -> lamps.any { it.digit == digit } }) {
@@ -117,6 +129,22 @@ class RedstoneDevice(
             },
         ) {
             "A seven-segment board must define every segment of every digit"
+        }
+        if (colons.isNotEmpty()) {
+            val separators = resolution.digitCount / 2 - 1
+            require(colons.size == SevenSegmentDisplay.colonCount(resolution)) {
+                "A seven-segment board must define every colon dot or none"
+            }
+            require(colons.all { it.separator in 1..separators }) {
+                "Display colon separator is out of range"
+            }
+            require(
+                (1..separators).all { separator ->
+                    ColonDot.entries.all { dot -> colons.any { it.separator == separator && it.dot == dot } }
+                },
+            ) {
+                "A seven-segment board must define every colon dot"
+            }
         }
     }
 }

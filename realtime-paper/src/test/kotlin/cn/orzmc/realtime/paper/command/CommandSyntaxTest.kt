@@ -69,27 +69,27 @@ class CommandSyntaxTest {
     }
 
     @Test
-    fun `board is minimal, defaults to minute and accepts optional name, resolution, origin and facing`() {
+    fun `board is minimal, defaults to second and accepts optional name, resolution, origin and facing`() {
         val bare = parse("board") as CommandSyntax.Invocation.Board
         assertEquals(null, bare.name)
-        assertEquals(OutputResolution.MINUTE, bare.spec.resolution)
+        assertEquals(OutputResolution.SECOND, bare.spec.resolution)
         assertEquals(null, bare.spec.at)
         assertEquals(null, bare.spec.facing)
 
-        val optionFirst = parse("board", "second") as CommandSyntax.Invocation.Board
+        val optionFirst = parse("board", "minute") as CommandSyntax.Invocation.Board
         assertEquals(null, optionFirst.name)
-        assertEquals(OutputResolution.SECOND, optionFirst.spec.resolution)
+        assertEquals(OutputResolution.MINUTE, optionFirst.spec.resolution)
 
         val plain = parse("board", "wall") as CommandSyntax.Invocation.Board
         assertEquals("wall", plain.name)
-        assertEquals(OutputResolution.MINUTE, plain.spec.resolution)
+        assertEquals(OutputResolution.SECOND, plain.spec.resolution)
         assertEquals(null, plain.spec.at)
         assertEquals(null, plain.spec.facing)
 
         val explicit =
-            parse("board", "wall", "facing", "west", "at", "10", "64", "-3", "second") as
+            parse("board", "wall", "facing", "west", "at", "10", "64", "-3", "minute") as
                 CommandSyntax.Invocation.Board
-        assertEquals(OutputResolution.SECOND, explicit.spec.resolution)
+        assertEquals(OutputResolution.MINUTE, explicit.spec.resolution)
         assertEquals(absolute(10, 64, -3), explicit.spec.at)
         assertEquals(LayoutAxis.X_MINUS, explicit.spec.facing)
     }

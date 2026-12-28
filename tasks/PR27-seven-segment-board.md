@@ -51,14 +51,14 @@
 /rtime board [名字] [second|minute] [at x y z] [facing north|south|east|west]
 ```
 
-- 最简 `/rtime board` 即可：名字可省略（自动 `board-N`），默认 `minute`，按准星/玩家朝向放置。
+- 最简 `/rtime board` 即可：名字可省略（自动 `board-N`），默认 `second`（`HH:MM:SS`），按准星/玩家朝向放置；`minute` 可得到更小的 `HH:MM`。
 - 权限：`realtime.device.edit`；计入 `limits.max-devices`、`limits.allowed-areas`、`edit-cooldown-seconds`。
 - 玩家命令（与 `create` 相同，需要游戏内位置/朝向）；`facing` 是观看者面向屏幕的方向，缺省取玩家朝向。
 - 锚点（`at` 或准星前的空气格）是**屏幕左下角**；屏幕向观看者右手方向展开，向上 7 格。
-- 每位数字 3 格宽、7 格高，段间 1 格空列；一个 `second` 灯牌 = 23×7 格、**102 个段位**，`minute` = 15×7、**68 个**。
-  单段点灯表：0=A B C D E F，1=B C，2=A B G E D，3=A B G C D，4=F G B C，5=A F G C D，6=A F G E C D，7=A B C，8=全段，9=A B C D F G。
-- 高对比度：亮段 = `redstone_lamp[lit=true]`，暗段 = `black_concrete`；正面左下角放一个仅正面的 `stone_button` 作为朝向标记（背面没有）。
-- `off`：所有段位变黑（保留段位与按钮）；`on`：恢复显示；`remove`：清理队列拆除段位与按钮；`place` 明确拒绝灯牌（没有槽位）。
+- 每位数字 3 格宽、7 格高，同组两位间隔 1 列，两组之间 3 列冒号区（空列/冒号列/空列），显示格式 `HH:MM:SS` / `HH:MM`；`second` = 6 位 + 2 冒号 = **106 段**（27×7），`minute` = 4 位 + 1 冒号 = **70 段**（17×7）。
+  单段点灯表：0=A B C D E F，1=B C，2=A B G E D，3=A B G C D，4=F G B C，5=A F G C D，6=A F G E C D，7=A B C，8=全段，9=A B C D F G。冒号上下两点在 7 行网格的第 2/4 行，每 0.5 秒整体亮/灭闪烁。
+- 高对比度：亮段/亮冒号 = `redstone_lamp[lit=true]`，暗段/暗冒号 = `black_concrete`；显示层后一整层 `deepslate_tiles` 背板（宽×7）挡住背面，正反面一眼区分；贴墙时既有墙方块保留不覆盖。
+- `off`：所有段位/冒号变黑（保留段位与背板）；`on`：恢复显示与闪烁；`remove`：清理队列拆除段位/冒号/背板（贴墙方块保留）；`place` 明确拒绝灯牌（没有槽位）。
 - 灯牌与讲台钟共享名字空间；设备名 `board` 成为命令保留字。
 
 ## 验收标准
@@ -79,9 +79,9 @@
 
 | 项 | 结果 | 时间 |
 |---|---|---|
-| `./scripts/verify.sh` | 全绿（310 tests；Gradle clean check spotlessCheck build + release 脚本自检 + distribution-check） | 2026-12-27 |
+| `./scripts/verify.sh` | 全绿（316 tests；Gradle clean check spotlessCheck build + release 脚本自检 + distribution-check） | 2026-12-28 |
 | PR CI（job 列表） |  |  |
-| 真机/冒烟 | Paper 26.3-278 + Folia 26.3-31：`/rtime board` 创建 102 灯、探针 `mismatches=0`（Folia 跨 2 chunk）、off/on/remove+cleanup 通过；发现并修 `physics=false`；2026-12-28 补充验收（minute + 黑色混凝土暗段 + 正面按钮）Paper 26.3-277 方块探针 + off/on/remove cleanup 全部通过 | 2026-12-28 |
+| 真机/冒烟 | Paper 26.3-278 + Folia 26.3-31：`/rtime board` 创建 102 灯、探针 `mismatches=0`（Folia 跨 2 chunk）、off/on/remove+cleanup 通过；发现并修 `physics=false`；2026-12-28 v2（黑色混凝土 + 按钮）Paper 26.3-277 复验；2026-12-28 v3（默认 second + 闪烁冒号 + deepslate_tiles 背板）Paper 26.3-277 方块探针：红石灯/黑色混凝土/背板 119 块、off/on、remove 清理段位+背板全通过，无 ERROR | 2026-12-28 |
 | 合并提交 |  |  |
 
 ## 后续

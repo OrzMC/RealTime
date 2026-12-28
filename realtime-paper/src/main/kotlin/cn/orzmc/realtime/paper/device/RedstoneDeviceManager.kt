@@ -3,7 +3,7 @@ package cn.orzmc.realtime.paper.device
 import cn.orzmc.realtime.core.device.AnalogScale
 import cn.orzmc.realtime.core.device.DemoBlock
 import cn.orzmc.realtime.core.device.DeviceOutput
-import cn.orzmc.realtime.core.device.DisplayLamp
+import cn.orzmc.realtime.core.device.DisplayCell
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
 import cn.orzmc.realtime.core.device.SevenSegmentDisplay
@@ -82,9 +82,11 @@ class RedstoneDeviceManager(
     private val demoBlocksCleared = AtomicLong()
     private var lastMinuteEpoch: Long? = null
     private var lastSecondEpoch: Long? = null
+    private var lastHalfSecondEpoch: Long? = null
     private var lastFullCheckEpoch: Long? = null
     private val lastWritten = ConcurrentHashMap<UUID, WrittenFrame>()
     private val lastLampStates = ConcurrentHashMap<UUID, Array<Boolean?>>()
+    private val lastColonStates = ConcurrentHashMap<UUID, Array<Boolean?>>()
     private val demoState = ConcurrentHashMap<UUID, Boolean>()
 
     /** Device state captured when a write batch was dispatched. */
@@ -111,7 +113,7 @@ class RedstoneDeviceManager(
             demoBlocksPlaced = demoBlocksPlaced.get(),
             demoBlocksCleared = demoBlocksCleared.get(),
             configuredBoards = devices.count { it.isSevenSegmentBoard },
-            configuredLamps = devices.sumOf { it.lamps.size },
+            configuredLamps = devices.sumOf { it.segmentCount },
         )
     }
 
@@ -129,9 +131,11 @@ class RedstoneDeviceManager(
         scheduler.runGlobal {
             lastMinuteEpoch = null
             lastSecondEpoch = null
+            lastHalfSecondEpoch = null
             lastFullCheckEpoch = null
             lastWritten.clear()
             lastLampStates.clear()
+            lastColonStates.clear()
             demoState.clear()
             refreshCurrentFrame(force = true)
         }
@@ -142,7 +146,9 @@ class RedstoneDeviceManager(
         val state = stateProvider()
         val world = event.world
         val chunk = event.chunk
-        val frame = TimeDigits.of(state.timeService.now().toLocalTime())
+        val snapshot = state.timeService.snapshot()
+        val frame = TimeDigits.of(snapshot.zonedDateTime.toLocalTime())
+        val colonVisible = colonPhase(snapshot.instant.toEpochMilli())
         state.devices
             .asSequence()
             .filter { it.worldName == world.name }
@@ -171,40 +177,58 @@ class RedstoneDeviceManager(
             .filter { it.worldName == world.name && it.hasLamps }
             .forEach { device ->
                 val desired = state.boardLampStates(device, frame)
+                val desiredColons = state.boardColonStates(device, colonVisible)
                 val indexes =
                     device.lamps
                         .withIndex()
                         .filter { (_, lamp) -> lamp.x shr 4 == chunk.x && lamp.z shr 4 == chunk.z }
                         .map { (index, _) -> index }
-                if (indexes.isEmpty()) return@forEach
+                val colonIndexes =
+                    device.colons
+                        .withIndex()
+                        .filter { (_, colon) -> colon.x shr 4 == chunk.x && colon.z shr 4 == chunk.z }
+                        .map { (index, _) -> index }
+                if (indexes.isEmpty() && colonIndexes.isEmpty()) return@forEach
                 val placeMissing = state.configuration.generalEnabled && state.redstoneConfiguration.enabled
                 indexes.forEach { index ->
                     applyDisplayLamp(world, device, device.lamps[index], desired[index], placeMissing)
                 }
-                recordLampStates(device, desired, indexes)
+                colonIndexes.forEach { index ->
+                    applyDisplayLamp(world, device, device.colons[index], desiredColons[index], placeMissing)
+                }
+                if (indexes.isNotEmpty()) recordLampStates(device, desired, indexes)
+                if (colonIndexes.isNotEmpty()) recordColonStates(device, desiredColons, colonIndexes)
             }
     }
+
+    private fun colonPhase(epochMillis: Long): Boolean = Math.floorDiv(epochMillis, 500L) % 2L == 0L
 
     private fun refreshCurrentFrame(force: Boolean) {
         val state = stateProvider()
         val snapshot = state.timeService.snapshot()
         val epochSecond = snapshot.epochSecond
         val epochMinute = epochSecond / SECONDS_PER_MINUTE
+        val epochMillis = snapshot.instant.toEpochMilli()
+        val halfSecondEpoch = Math.floorDiv(epochMillis, 500L)
+        val colonVisible = halfSecondEpoch % 2L == 0L
 
         val previousCheck = lastFullCheckEpoch
         val fullCheckDue = force || previousCheck == null || epochSecond - previousCheck >= FULL_CHECK_INTERVAL_SECONDS
         val secondChanged = force || lastSecondEpoch != epochSecond
         val minuteChanged = force || lastMinuteEpoch != epochMinute
-        if (!secondChanged && !minuteChanged && !fullCheckDue) return
+        val halfSecondChanged = force || lastHalfSecondEpoch != halfSecondEpoch
+        if (!secondChanged && !minuteChanged && !halfSecondChanged && !fullCheckDue) return
 
         lastSecondEpoch = epochSecond
         lastMinuteEpoch = epochMinute
+        lastHalfSecondEpoch = halfSecondEpoch
         if (fullCheckDue) lastFullCheckEpoch = epochSecond
         if (!force && (!state.configuration.generalEnabled || !state.redstoneConfiguration.enabled)) return
 
         if (force || fullCheckDue) {
             lastWritten.clear()
             lastLampStates.clear()
+            lastColonStates.clear()
         }
         val resolutions =
             buildSet {
@@ -214,6 +238,7 @@ class RedstoneDeviceManager(
         val frame = TimeDigits.of(snapshot.zonedDateTime.toLocalTime())
         scheduleOutputs(state, frame, resolutions, includeDisabled = force)
         scheduleDisplayLamps(state, frame, resolutions, includeDisabled = force)
+        scheduleDisplayColons(state, colonVisible, includeDisabled = force)
         if (force || fullCheckDue) scheduleDemoBlocks(state, includeDisabled = force)
     }
 
@@ -279,6 +304,30 @@ class RedstoneDeviceManager(
         val current = target.type
         val physics = !device.isSevenSegmentBoard
         try {
+            if (device.isSevenSegmentBoard) {
+                // Board demo blocks are the backing panel. When the board is mounted
+                // on an existing wall those cells are solid wall blocks: leave them
+                // alone (they serve as the backing) instead of reporting invalid.
+                if (present) {
+                    when {
+                        current == expected.material -> Unit
+                        current == Material.AIR -> {
+                            target.setBlockData(expected, physics)
+                            demoBlocksPlaced.incrementAndGet()
+                        }
+                        else -> Unit
+                    }
+                } else {
+                    when {
+                        current == expected.material -> {
+                            target.setType(Material.AIR, physics)
+                            demoBlocksCleared.incrementAndGet()
+                        }
+                        else -> Unit
+                    }
+                }
+                return
+            }
             if (present) {
                 when {
                     current == expected.material -> Unit
@@ -462,10 +511,130 @@ class RedstoneDeviceManager(
         }
     }
 
+    /** Desired state of every colon dot on a seven-segment board. */
+    private fun RuntimeState.boardColonStates(
+        device: RedstoneDevice,
+        colonVisible: Boolean,
+    ): BooleanArray {
+        val off = !configuration.generalEnabled || !redstoneConfiguration.enabled || !device.enabled
+        return BooleanArray(device.colons.size) { !off && colonVisible }
+    }
+
+    /**
+     * Toggles the blinking `:` separator dots on seven-segment boards.
+     *
+     * Dots blink together on a 0.5 s phase (visible on even half-seconds), updated
+     * independently of the digits so a minute board's colon also blinks.
+     */
+    private fun scheduleDisplayColons(
+        state: RuntimeState,
+        colonVisible: Boolean,
+        includeDisabled: Boolean,
+    ) {
+        state.devices
+            .asSequence()
+            .filter { it.colons.isNotEmpty() }
+            .filter { includeDisabled || it.enabled }
+            .forEach { device -> scheduleDeviceColons(state, device, colonVisible) }
+    }
+
+    private fun scheduleDeviceColons(
+        state: RuntimeState,
+        device: RedstoneDevice,
+        colonVisible: Boolean,
+    ) {
+        val desired = state.boardColonStates(device, colonVisible)
+        val previous = lastColonStates[device.id]
+        val changedIndexes =
+            if (previous == null || previous.size != desired.size) {
+                device.colons.indices.toList()
+            } else {
+                desired.indices.filter { index -> previous[index] != desired[index] }
+            }
+        if (changedIndexes.isEmpty()) return
+        val world =
+            server.getWorld(device.worldName)
+                ?: run {
+                    if (warnedWorlds.add(device.worldName)) {
+                        logger.warning(
+                            "RealTime board '${device.name}' references an unloaded or missing world " +
+                                device.worldName + ".",
+                        )
+                    }
+                    return
+                }
+        changedIndexes
+            .groupBy { index ->
+                val colon = device.colons[index]
+                (colon.x shr 4) to (colon.z shr 4)
+            }.forEach { (chunk, indexes) ->
+                val anchor = device.colons[indexes.first()]
+                val location = Location(world, anchor.x.toDouble(), anchor.y.toDouble(), anchor.z.toDouble())
+                scheduler.runRegion(location) { target ->
+                    val targetWorld = target.world ?: return@runRegion
+                    if (!targetWorld.isChunkLoaded(chunk.first, chunk.second)) {
+                        unloadedChunkSkips.addAndGet(indexes.size.toLong())
+                        return@runRegion
+                    }
+                    val currentState = stateProvider()
+                    val currentDevice = currentState.devices.firstOrNull { it.id == device.id }
+                    if (
+                        currentDevice == null ||
+                        currentDevice.colons.size != device.colons.size ||
+                        indexes.any { index -> currentDevice.colons[index] != device.colons[index] }
+                    ) {
+                        staleOutputUpdates.addAndGet(indexes.size.toLong())
+                        return@runRegion
+                    }
+                    val effective =
+                        if (currentState === state) {
+                            desired
+                        } else {
+                            currentState.boardColonStates(
+                                currentDevice,
+                                colonPhase(
+                                    currentState.timeService
+                                        .snapshot()
+                                        .instant
+                                        .toEpochMilli(),
+                                ),
+                            )
+                        }
+                    indexes.forEach { index ->
+                        applyDisplayLamp(
+                            targetWorld,
+                            currentDevice,
+                            currentDevice.colons[index],
+                            effective[index],
+                            placeMissing = currentState.configuration.generalEnabled && currentState.redstoneConfiguration.enabled,
+                        )
+                    }
+                    recordColonStates(currentDevice, effective, indexes)
+                }
+            }
+    }
+
+    private fun recordColonStates(
+        device: RedstoneDevice,
+        desired: BooleanArray,
+        indexes: List<Int>,
+    ) {
+        lastColonStates.compute(device.id) { _, previous ->
+            val updated =
+                if (previous == null || previous.size != desired.size) {
+                    arrayOfNulls<Boolean>(desired.size)
+                } else {
+                    previous.copyOf()
+                }
+            indexes.forEach { index -> updated[index] = desired[index] }
+            updated
+        }
+    }
+
     private fun applyDisplayLamp(
         world: World,
         device: RedstoneDevice,
-        lamp: DisplayLamp,
+        lamp: DisplayCell,
         lit: Boolean,
         placeMissing: Boolean,
     ) {
@@ -480,7 +649,7 @@ class RedstoneDeviceManager(
         } catch (exception: Exception) {
             writeFailures.incrementAndGet()
             logger.warning(
-                "RealTime board '${device.name}' lamp at " +
+                "RealTime board '${device.name}' cell at " +
                     "${world.name}:${lamp.x},${lamp.y},${lamp.z} failed: ${exception.message}",
             )
         }
@@ -490,7 +659,7 @@ class RedstoneDeviceManager(
         world: World,
         block: org.bukkit.block.Block,
         device: RedstoneDevice,
-        lamp: DisplayLamp,
+        lamp: DisplayCell,
         placeMissing: Boolean,
     ) {
         when (block.type) {
@@ -540,7 +709,7 @@ class RedstoneDeviceManager(
         world: World,
         block: org.bukkit.block.Block,
         device: RedstoneDevice,
-        lamp: DisplayLamp,
+        lamp: DisplayCell,
         placeMissing: Boolean,
     ) {
         when (block.type) {
@@ -569,14 +738,14 @@ class RedstoneDeviceManager(
 
     private fun invalidDisplayLamp(
         device: RedstoneDevice,
-        lamp: DisplayLamp,
+        lamp: DisplayCell,
         world: World,
         detail: String,
     ) {
         invalidOutputBlocks.incrementAndGet()
         if (warnedOutputs.add("lamp:${device.id}:${lamp.x},${lamp.y},${lamp.z}")) {
             logger.warning(
-                "RealTime board '${device.name}' lamp at " +
+                "RealTime board '${device.name}' cell at " +
                     "${world.name}:${lamp.x},${lamp.y},${lamp.z} $detail.",
             )
         }

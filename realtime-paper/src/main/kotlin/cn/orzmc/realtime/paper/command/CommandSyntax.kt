@@ -22,8 +22,8 @@ object CommandSyntax {
     /** A clock shows seconds unless `minute` is asked for. */
     val DEFAULT_RESOLUTION: OutputResolution = OutputResolution.SECOND
 
-    /** A board is smallest and quickest with four digits (`HHmm`) unless asked otherwise. */
-    val DEFAULT_BOARD_RESOLUTION: OutputResolution = OutputResolution.MINUTE
+    /** A board shows HH:mm:ss (the default); `minute` gives the smaller HH:mm clock. */
+    val DEFAULT_BOARD_RESOLUTION: OutputResolution = OutputResolution.SECOND
 
     const val CREATE = "create"
     const val BOARD = "board"

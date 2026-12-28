@@ -170,19 +170,19 @@ class RedstoneDeviceTest {
         assertEquals(0, board.outputCount)
         assertEquals(lamps, board.lamps)
 
-        val withMarker =
+        val withBacking =
             RedstoneDevice(
                 id = UUID.randomUUID(),
-                name = "wall-marker",
+                name = "wall-backing",
                 worldName = "world",
                 enabled = true,
                 outputs = emptyList(),
                 resolution = OutputResolution.MINUTE,
-                demoBlocks = listOf(SevenSegmentDisplay.frontMarker(LayoutAxis.Z_MINUS, 0, 70, 0)),
+                demoBlocks = SevenSegmentDisplay.backing(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0),
                 kind = DeviceKind.SEVEN_SEGMENT,
                 lamps = lamps,
             )
-        assertEquals(1, withMarker.demoBlocks.size)
+        assertEquals(17 * 7, withBacking.demoBlocks.size)
         assertThrows(IllegalArgumentException::class.java) {
             RedstoneDevice(
                 UUID.randomUUID(),
@@ -191,11 +191,24 @@ class RedstoneDeviceTest {
                 true,
                 outputs = emptyList(),
                 resolution = OutputResolution.MINUTE,
-                demoBlocks = listOf(DemoBlock(0, 70, 0, "minecraft:stone_button")),
+                demoBlocks = listOf(DemoBlock(0, 70, 0, "minecraft:deepslate_tiles")),
                 kind = DeviceKind.SEVEN_SEGMENT,
                 lamps = lamps,
             )
         }
+        val withColons =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall-colons",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+                colons = SevenSegmentDisplay.colons(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0),
+            )
+        assertEquals(68 + 2, withColons.segmentCount)
 
         assertThrows(IllegalArgumentException::class.java) {
             RedstoneDevice(

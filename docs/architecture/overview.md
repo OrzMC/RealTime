@@ -41,8 +41,8 @@ Behaviour that exists today:
   (time + every clock) and `/rtime <name>`; writing is `create` / `board` / `on` / `off` / `place` / `remove`; operators get
   `status` / `cleanup` / `reload` / `help`. Clock names are unique and may not shadow a verb, so `/rtime <name>` is
   unambiguous. Removed verbs answer with their replacement (see [usage guide](../usage.md#3-命令)).
-- **Redstone devices**: two kinds — lectern signal clocks (one lectern per digit, page index = digit, comparator reads
-  `digit + 1`) and direct-driven seven-segment redstone-lamp boards (`/rtime board`, 3×7 cells per digit, no decoder).
+- Redstone devices: two kinds — lectern signal clocks (one lectern per digit, page index = digit, comparator reads
+  `digit + 1`) and direct-driven seven-segment boards (`/rtime board`, 3×7 cells per digit + blinking `:` dots, no decoder).
   Tick-level detection with diff-only writes batched per chunk, a 30 s full re-check, immediate single-slot writes for
   `place`, and a durable deferred-cleanup queue.
 - **Persistence**: `data/devices.yml` schema **v8** (devices + cleanup jobs + display blocks + board lamps); entries written by a
@@ -80,8 +80,9 @@ The core maps local time onto digits in hour → minute → second order ([`Time
 - `place` writes a single slot through `DevicePlacement.placeSlotNow`, which builds the lectern with the requested
   facing and the current digit — positioning a slot is visible and reviewable instead of a silent coordinate change.
 - Seven-segment boards are a display-only `DeviceKind.SEVEN_SEGMENT`: `SevenSegmentDisplay` computes a 3×7 grid per digit
-  (17 segment cells per digit), the manager writes lit segments as `redstone_lamp[lit=true]` and dark segments as
-  `black_concrete` (no physics updates), plus one front-only wall button marker; off turns every cell dark concrete.
+  plus blinking colon dots, the manager writes lit cells as `redstone_lamp[lit=true]` and dark cells as `black_concrete`
+  (no physics updates), and the board carries a `deepslate_tiles` backing panel behind the cell plane so the back is a
+  clean dark wall; off turns every cell dark concrete.
 
 The Paper adapter persists validated device records in `data/devices.yml` (schema v8) and runs every block access on
 the owning region: global work calculates the frame, region work checks `World.isChunkLoaded` before touching a block,

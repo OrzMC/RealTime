@@ -148,9 +148,11 @@ class YamlDeviceRepositoryTest {
         assertEquals(OutputResolution.MINUTE, loaded.resolution)
         assertTrue(loaded.outputs.isEmpty())
         assertEquals(board.lamps, loaded.lamps)
+        assertEquals(board.colons, loaded.colons)
         assertEquals(board.demoBlocks, loaded.demoBlocks)
-        assertEquals("minecraft:stone_button[face=wall,facing=west]", loaded.demoBlocks.single().data)
+        assertEquals("minecraft:deepslate_tiles", loaded.demoBlocks.first().data)
         assertTrue(loaded.hasLamps)
+        assertEquals(68 + 2, loaded.segmentCount)
     }
 
     @Test
@@ -198,15 +200,9 @@ class YamlDeviceRepositoryTest {
         val loaded = repository.loadStore().cleanupJobs.single()
         assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
         assertTrue(loaded.outputs.isEmpty())
-        assertEquals(69, loaded.display.size)
-        assertEquals(
-            "minecraft:stone_button[face=wall,facing=west]",
-            loaded.display
-                .single {
-                    it.block.material == "minecraft:stone_button"
-                }.block.data,
-        )
-        assertEquals(69 - 1, loaded.display.count { it.block.material == "minecraft:redstone_lamp" })
+        assertEquals(17 * 7 + 68 + 2, loaded.display.size)
+        assertEquals(17 * 7, loaded.display.count { it.block.material == "minecraft:deepslate_tiles" })
+        assertEquals(68 + 2, loaded.display.count { it.block.material == "minecraft:redstone_lamp" })
         assertEquals(loaded, job)
     }
 
@@ -339,9 +335,10 @@ class YamlDeviceRepositoryTest {
         enabled = true,
         outputs = emptyList(),
         resolution = resolution,
-        demoBlocks = listOf(SevenSegmentDisplay.frontMarker(LayoutAxis.X_PLUS, 0, 64, 0)),
+        demoBlocks = SevenSegmentDisplay.backing(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
         kind = DeviceKind.SEVEN_SEGMENT,
         lamps = SevenSegmentDisplay.layout(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
+        colons = SevenSegmentDisplay.colons(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
     )
 
     private fun device(

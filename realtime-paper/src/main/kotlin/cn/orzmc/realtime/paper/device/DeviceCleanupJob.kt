@@ -103,6 +103,9 @@ data class DeviceCleanupJob(
                     device.demoBlocks.map { block -> DeviceCleanupDemo(block) } +
                         device.lamps.map { lamp ->
                             DeviceCleanupDemo(DemoBlock(lamp.x, lamp.y, lamp.z, "minecraft:redstone_lamp"))
+                        } +
+                        device.colons.map { colon ->
+                            DeviceCleanupDemo(DemoBlock(colon.x, colon.y, colon.z, "minecraft:redstone_lamp"))
                         },
                 kind = device.kind,
             )

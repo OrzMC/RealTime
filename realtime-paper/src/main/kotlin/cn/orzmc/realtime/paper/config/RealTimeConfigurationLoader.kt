@@ -278,8 +278,9 @@ class RealTimeConfigurationLoader {
                 "command.board.built" to
                     "{prefix}&a已建好七段灯牌 &f{name} &8· &7{resolution} · &7{lamps} 个段位 &8· {state}",
                 "command.board.hint" to
-                    "{prefix}&7默认 minute（15×7、68 段），&fsecond &7为 23×7、102 段；正面左下角有按钮、背面没有；" +
-                    "&f/rtime off {name}&7 熄灭为黑（保留段位）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。",
+                    "{prefix}&7默认 second（23×7、106 段，含闪烁冒号），&fminute &7为 15×7、70 段；" +
+                    "数字以 HH:MM:SS/HH:MM 形式显示（冒号每 0.5 秒闪烁），背面是深板岩瓦背板；" +
+                    "&f/rtime off {name}&7 熄灭为黑（保留段位/背板）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。",
                 "command.board.unknown-option" to
                     "{prefix}&c不认识的参数：&f{value} &7（可用：second / minute / at <x y z> / facing <朝向>）",
                 "command.place.success" to "{prefix}&a槽 {bit} 已放到 &f{x}, {y}, {z}&a，讲台已立起。",
@@ -329,7 +330,7 @@ class RealTimeConfigurationLoader {
                 "command.help.device" to "{prefix}&f{usage} &7- 这台钟的详情：槽位坐标、还差哪几个",
                 "command.help.create" to "{prefix}&f{usage} &7- 在你面前建一台钟（默认按秒、带展示方块、自动开机）",
                 "command.help.board" to
-                    "{prefix}&f{usage} &7- 在你面前建一块直驱七段红石灯牌（不写名字自动起名，默认 minute）",
+                    "{prefix}&f{usage} &7- 在你面前建一块直驱七段红石灯牌（不写名字自动起名，默认 second）",
                 "command.help.toggle" to "{prefix}&f{usage} &7- 开机 / 关机（关机只是取走书，讲台留着）",
                 "command.help.place" to "{prefix}&f{usage} &7- 把某个槽位摆到你看着的位置（讲台立刻立起来）",
                 "command.help.remove" to "{prefix}&f{usage} &7- 拆掉并清理方块（开着的钟会先自动关机）",
@@ -342,8 +343,9 @@ class RealTimeConfigurationLoader {
                     "{prefix}&7默认原点：准星方块外侧的空中那格（没对着方块就是站着那格）；&fmanual &7建完是关机状态，" +
                     "需要逐个 &fplace&7；&fnodisplay &7不放比较器/灯。",
                 "command.help.board-note" to
-                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fminute &7= 4 位 68 段（15×7），&fsecond &7= 6 位 102 段（23×7）；" +
-                    "亮段为红石灯、暗段为黑色混凝土（白天对比清楚）；正面左下角的按钮是朝向标记（背面没有）；灯位只能是空气或灯牌自己的方块。",
+                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond（默认）&7= 6 位 106 段（23×7，带闪烁冒号），" +
+                    "&fminute &7= 4 位 70 段（15×7）；亮段为红石灯、暗段为黑色混凝土；数字格式 HH:MM:SS / HH:MM，" +
+                    "冒号每 0.5 秒闪烁；背面为深板岩瓦背板（挡住反面，墙上的既有方块会被保留）；灯位只能是空气或灯牌自己的方块。",
                 "command.help.toggle-note" to
                     "{prefix}&7关机只是取走讲台里的书：讲台留着，比较器读数归零；开机前所有槽位都要有位置。",
                 "command.help.place-note" to

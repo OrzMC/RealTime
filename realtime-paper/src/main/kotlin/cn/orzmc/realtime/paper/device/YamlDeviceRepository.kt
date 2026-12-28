@@ -1,8 +1,10 @@
 package cn.orzmc.realtime.paper.device
 
+import cn.orzmc.realtime.core.device.ColonDot
 import cn.orzmc.realtime.core.device.DemoBlock
 import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.DisplayColon
 import cn.orzmc.realtime.core.device.DisplayLamp
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
@@ -102,6 +104,16 @@ class YamlDeviceRepository(
                                 "x" to lamp.x,
                                 "y" to lamp.y,
                                 "z" to lamp.z,
+                            )
+                        },
+                    "colons" to
+                        device.colons.map { colon ->
+                            linkedMapOf(
+                                "separator" to colon.separator,
+                                "dot" to colon.dot.name,
+                                "x" to colon.x,
+                                "y" to colon.y,
+                                "z" to colon.z,
                             )
                         },
                     "demo" to
@@ -243,7 +255,8 @@ class YamlDeviceRepository(
                 device.outputs.filterNot(DeviceOutput::unplaced).map { output ->
                     Position(device.worldName, output.x, output.y, output.z)
                 } + device.demoBlocks.map { block -> Position(device.worldName, block.x, block.y, block.z) } +
-                    device.lamps.map { lamp -> Position(device.worldName, lamp.x, lamp.y, lamp.z) }
+                    device.lamps.map { lamp -> Position(device.worldName, lamp.x, lamp.y, lamp.z) } +
+                    device.colons.map { colon -> Position(device.worldName, colon.x, colon.y, colon.z) }
             }
         if (activePositions.toSet().size != activePositions.size) {
             throw DeviceRepositoryException("$context: output block positions must be unique across devices")
@@ -302,8 +315,9 @@ class YamlDeviceRepository(
 
         val demoBlocks = parseDemoBlocks(raw, context)
         val lamps = parseLamps(raw, context)
+        val colons = parseColons(raw, context)
         return try {
-            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks, kind, lamps)
+            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks, kind, lamps, colons)
         } catch (exception: IllegalArgumentException) {
             throw DeviceRepositoryException("$context is invalid: ${exception.message}", exception)
         }
@@ -483,6 +497,39 @@ class YamlDeviceRepository(
                 )
             } catch (exception: IllegalArgumentException) {
                 throw DeviceRepositoryException("$lampContext is invalid: ${exception.message}", exception)
+            }
+        }
+    }
+
+    private fun parseColons(
+        raw: Map<*, *>,
+        context: String,
+    ): List<DisplayColon> {
+        val values =
+            when (val colons = raw["colons"]) {
+                null -> return emptyList()
+                is List<*> -> colons
+                else -> throw DeviceRepositoryException("$context.colons must be a list")
+            }
+        return values.mapIndexed { index, value ->
+            val colon =
+                value as? Map<*, *>
+                    ?: throw DeviceRepositoryException("$context.colons[$index] must be a map")
+            val colonContext = "$context.colons[$index]"
+            val dotName = requiredString(colon, "dot", colonContext)
+            val dot =
+                ColonDot.entries.firstOrNull { it.name == dotName }
+                    ?: throw DeviceRepositoryException("$colonContext.dot is unsupported: $dotName")
+            try {
+                DisplayColon(
+                    separator = requiredInt(colon, "separator", colonContext),
+                    dot = dot,
+                    x = requiredInt(colon, "x", colonContext),
+                    y = requiredInt(colon, "y", colonContext),
+                    z = requiredInt(colon, "z", colonContext),
+                )
+            } catch (exception: IllegalArgumentException) {
+                throw DeviceRepositoryException("$colonContext is invalid: ${exception.message}", exception)
             }
         }
     }

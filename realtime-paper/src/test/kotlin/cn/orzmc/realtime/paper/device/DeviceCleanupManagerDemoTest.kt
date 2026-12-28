@@ -85,7 +85,7 @@ class DeviceCleanupManagerDemoTest {
     }
 
     @Test
-    fun `clears retired board cells whether they are lamps or black concrete`() {
+    fun `clears retired board cells and backing while leaving an existing wall alone`() {
         val fixture = boardFixture()
 
         fixture.process()
@@ -93,6 +93,7 @@ class DeviceCleanupManagerDemoTest {
         assertEquals(Material.AIR, fixture.types[Triple(0, 65, 0)])
         assertEquals(Material.AIR, fixture.types[Triple(4, 65, 0)])
         assertEquals(Material.AIR, fixture.types[Triple(8, 65, 0)])
+        assertEquals(Material.STONE, fixture.types[Triple(12, 65, 0)])
         assertNull(fixture.remainingJobStatus())
     }
 
@@ -102,7 +103,8 @@ class DeviceCleanupManagerDemoTest {
             mutableMapOf(
                 Triple(0, 65, 0) to Material.REDSTONE_LAMP,
                 Triple(4, 65, 0) to Material.BLACK_CONCRETE,
-                Triple(8, 65, 0) to Material.STONE_BUTTON,
+                Triple(8, 65, 0) to Material.DEEPSLATE_TILES,
+                Triple(12, 65, 0) to Material.STONE,
             )
         val mutableWorld =
             fake<World> { method, args ->
@@ -163,7 +165,8 @@ class DeviceCleanupManagerDemoTest {
                     listOf(
                         DeviceCleanupDemo(DemoBlock(0, 65, 0, "minecraft:redstone_lamp")),
                         DeviceCleanupDemo(DemoBlock(4, 65, 0, "minecraft:redstone_lamp")),
-                        DeviceCleanupDemo(DemoBlock(8, 65, 0, "minecraft:stone_button")),
+                        DeviceCleanupDemo(DemoBlock(8, 65, 0, "minecraft:deepslate_tiles")),
+                        DeviceCleanupDemo(DemoBlock(12, 65, 0, "minecraft:deepslate_tiles")),
                     ),
                 kind = DeviceKind.SEVEN_SEGMENT,
             )

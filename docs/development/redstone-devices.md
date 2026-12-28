@@ -79,13 +79,17 @@ comparator updates without the plugin touching neighbouring blocks.
 
 ## Seven-segment boards
 
-`SevenSegmentDisplay` (in `realtime-core`) defines the geometry and digit patterns; the Paper manager writes each
-segment cell as `minecraft:redstone_lamp[lit=true]` when lit and `minecraft:black_concrete` when dark, plus one
-`minecraft:stone_button[face=wall,facing=...]` front marker.
+`SevenSegmentDisplay` (in `realtime-core`) defines the geometry and digit patterns; the Paper manager writes every
+segment/colon cell as `minecraft:redstone_lamp[lit=true]` when lit and `minecraft:black_concrete` when dark, and places a
+static dark backing panel behind the cell plane.
 
 - Each digit is a 3-wide × 7-tall cell: horizontal segments `A/G/D` are 3 cells, vertical segments `B/C/E/F` are 2 cells
-  each → **17 cells per digit**; digits have one empty column between them. `minute` (the default) = 4 digits = 68 cells,
-  15×7; `second` = 6 digits = 102 cells, 23×7.
+  each → **17 cells per digit**; digits in the same pair (`HH`, `MM`, `SS`) have one empty column between them. Between
+  pairs sits a 3-column colon zone (gap + colon column + gap), so the layout reads `HH:MM:SS` / `HH:MM`.
+  `second` (the default) = 6 digits + 2 colons = **106 cells**, 27×7; `minute` = 4 digits + 1 colon = **70 cells**, 17×7.
+- Colon dots sit at rows 2 and 4 of the 7-row grid (two dots per separator, columns `8` and `18` for `second`). All colons
+  blink together on a 0.5 s wall-clock phase (`floorDiv(epochMillis, 500) % 2 == 0`), so the manager refreshes colon
+  cells on half-second changes even for a `minute` board; digits remain diffed on second/minute changes.
 - Anchors are bottom-left as the viewer sees it: `x/y/z` is the lowest, left-most cell; columns grow to the viewer's right,
   rows grow upward (`y..y+6`), all cells lie in one vertical plane. `LayoutAxis` is the viewer's facing direction
   (`facing north` → plane `z = anchor.z`, digits grow east +x; `east` → plane `x = anchor.x`, digits grow south +z).
@@ -95,21 +99,25 @@ segment cell as `minecraft:redstone_lamp[lit=true]` when lit and `minecraft:blac
   readable. Both are written with `applyPhysics=false` (`setBlockData(..., false)`) so a redstone lamp never recalculates
   `lit` from absent redstone power on a neighbour update (a physics=true write made almost every lamp go dark on the real
   server).
-- **Front marker**: `SevenSegmentDisplay.frontMarker` places one wall button in front of the bottom-left cell, facing the
-  viewer (normal points back towards the player). It exists only on the front side, so a free-standing board's front and
-  back are distinguishable. Persisted as the board's `demo:` entry (at most one, non-overlapping with lamps).
-- Persisted records carry `kind: seven-segment` and an explicit `lamps:` list (`digit`, `segment`, `x`, `y`, `z`); validation
-  requires every digit 0..digitCount-1 and every segment A..G to be present, with unique positions. A lectern device must
-  not carry lamps and a board must not carry lectern outputs; `demo:` may hold only the front marker.
-- **On/off**: `off` turns every segment cell into black concrete (structure stays visible, marker stays); `on` resumes the
-  lit/dark pattern. **Cleanup**: retiring a board queues every cell as a display cleanup entry
-  (`minecraft:redstone_lamp`) plus the button marker; the cleanup manager accepts `redstone_lamp` **or** `black_concrete`
-  for board cells (and removes board display blocks with physics=false so the button does not pop/drop).
-- **Module off**: `redstone.enabled: false` (or `general.enabled: false`) never places new cells into air; existing cells
-  settle to black concrete and the front marker is removed, so an empty area stays empty.
+- **Backing panel**: `SevenSegmentDisplay.backing` returns one full `width × 7` rectangle of `minecraft:deepslate_tiles`
+  one block behind the cell plane (opposite the viewer). It hides the lamp backs so front/back are unambiguous and gives
+  front gaps a dark recessed backdrop. Persisted as the board's `demo:` list (non-overlapping with cells). When the board is
+  mounted on an existing wall, backing positions that already contain non-air blocks are left untouched (wall serves as
+  the backing, no invalid output); cleanup also leaves such non-owned wall blocks alone.
+- Persisted records carry `kind: seven-segment`, an explicit `lamps:` list (`digit`, `segment`, `x`, `y`, `z`) and a
+  `colons:` list (`separator`, `dot`, `x`, `y`, `z`); validation requires every digit 0..digitCount-1 and every segment
+  A..G to be present, with unique positions; `colons` may be empty for legacy boards from early test builds, otherwise it
+  must cover every separator/dot. A lectern device must not carry lamps/colons and a board must not carry lectern outputs.
+- **On/off**: `off` turns every segment/colon cell into black concrete (structure and backing stay); `on` resumes the
+  lit/dark pattern and blinking colon. **Cleanup**: retiring a board queues every lamp/colon cell as a display cleanup
+  entry (`minecraft:redstone_lamp`) plus the backing panel; the cleanup manager accepts `redstone_lamp` **or**
+  `black_concrete` for board cells, removes board display blocks with physics=false, and treats a non-owned block at a
+  backing position (existing wall/player block) as already clear without overwriting it.
+- **Module off**: `redstone.enabled: false` (or `general.enabled: false`) never places new cells/backing into air; existing
+  cells settle to black concrete, and our backing blocks are removed (existing wall blocks are left).
 - **Folia**: cells are independent blocks with no redstone propagation, so a board may span chunks/regions; writes are
-  grouped per chunk and dispatched to that chunk's region. Cells still require their chunk to be loaded; an unloaded
-  chunk is skipped and filled in on `ChunkLoadEvent`.
+  grouped per chunk and dispatched to that chunk's region. Cells/backing still require their chunk to be loaded; an
+  unloaded chunk is skipped and filled in on `ChunkLoadEvent`.
 - **Foreign blocks**: a segment position accepts only `air`, `redstone_lamp` or `black_concrete`; anything else is
   reported as an invalid output and never overwritten (so build boards onto a cleared wall).
 
@@ -160,10 +168,11 @@ devices:
 cleanup-jobs: []
 ```
 
-A board entry has `kind: seven-segment`, `outputs: []` and `lamps:` entries such as
-`{ digit: 0, segment: D, x: 100, y: 65, z: 100 }`, plus one optional front marker in `demo:` such as
-`{ x: 99, y: 65, z: 100, data: "minecraft:stone_button[face=wall,facing=west]" }`. Schema 7 files load and rewrite in place
-as schema 8; existing lectern devices keep their outputs/demo blocks and gain `kind: lectern`/`lamps: []`.
+A board entry has `kind: seven-segment`, `outputs: []`, `lamps:` entries such as
+`{ digit: 0, segment: D, x: 100, y: 65, z: 100 }`, a `colons:` list such as
+`{ separator: 1, dot: TOP, x: 108, y: 69, z: 100 }`, and a `demo:` backing panel of `minecraft:deepslate_tiles`
+(`width × 7`, one block behind the cell plane). Schema 7 files load and rewrite in place as schema 8; existing lectern
+devices keep their outputs/demo blocks and gain `kind: lectern`/`lamps: []`.
 
 Device IDs must be unique. Slot indexes must cover `0` through `digitCount - 1` exactly once (0–3 for `minute`, 0–5 for `second`). Output coordinates must be unique within a device and across all devices in the same world. World names are used for configuration convenience; changing a world's name requires updating this file.
 
@@ -206,7 +215,7 @@ they have no lectern slots.
 
 The command never reads or writes blocks directly. `create`/`board` store the resolved layout and the manager builds it through
 the owning region on the next forced refresh; `/rtime board` without a name gets the first free `board-N`, and without a
-resolution defaults to `minute`; `place` additionally asks `DevicePlacement.placeSlotNow` for that one slot,
+resolution defaults to `second` (`minute` is opt-in); `place` additionally asks `DevicePlacement.placeSlotNow` for that one slot,
 so the lectern appears immediately instead of on the next tick of a running clock. Every create/toggle/place/remove is
 logged with the actor, clock UUID and coordinates.
 

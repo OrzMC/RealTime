@@ -156,9 +156,8 @@ class DeviceCleanupManager(
                             ?: return@runRegion
 
                     val expectedMaterial = Material.matchMaterial(block.material)
-                    val boardSegment =
-                        currentJob.kind == DeviceKind.SEVEN_SEGMENT &&
-                            block.material == "minecraft:redstone_lamp"
+                    val board = currentJob.kind == DeviceKind.SEVEN_SEGMENT
+                    val boardSegment = board && block.material == "minecraft:redstone_lamp"
                     val accepted =
                         if (boardSegment) {
                             setOf(Material.REDSTONE_LAMP, Material.BLACK_CONCRETE)
@@ -174,13 +173,14 @@ class DeviceCleanupManager(
                             target2.type == Material.AIR -> DeviceCleanupStatus.CLEARED to null
                             target2.type in accepted -> {
                                 // Board cells are physics-free display blocks; removing them must
-                                // not pop the front marker or cascade neighbour updates.
-                                target2.setType(
-                                    Material.AIR,
-                                    currentJob.kind != DeviceKind.SEVEN_SEGMENT,
-                                )
+                                // not cascade neighbour updates.
+                                target2.setType(Material.AIR, !board)
                                 DeviceCleanupStatus.CLEARED to null
                             }
+                            board && !boardSegment ->
+                                // Backing panel behind the board may coincide with an existing wall
+                                // or a player block; leave it untouched and consider the entry done.
+                                DeviceCleanupStatus.CLEARED to null
                             else ->
                                 DeviceCleanupStatus.NEEDS_ATTENTION to
                                     "Expected AIR or ${accepted.joinToString(" or ")}, found ${target2.type}"

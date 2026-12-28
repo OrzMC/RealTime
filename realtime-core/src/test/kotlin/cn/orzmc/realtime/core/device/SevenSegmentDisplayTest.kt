@@ -27,11 +27,16 @@ class SevenSegmentDisplayTest {
     }
 
     @Test
-    fun `a second board has 102 lamps and is 23 wide`() {
+    fun `counts and widths include digit pairs and colon zones`() {
         assertEquals(102, SevenSegmentDisplay.lampCount(OutputResolution.SECOND))
         assertEquals(68, SevenSegmentDisplay.lampCount(OutputResolution.MINUTE))
-        assertEquals(23, SevenSegmentDisplay.width(OutputResolution.SECOND))
-        assertEquals(15, SevenSegmentDisplay.width(OutputResolution.MINUTE))
+        assertEquals(4, SevenSegmentDisplay.colonCount(OutputResolution.SECOND))
+        assertEquals(2, SevenSegmentDisplay.colonCount(OutputResolution.MINUTE))
+        assertEquals(106, SevenSegmentDisplay.segmentCount(OutputResolution.SECOND))
+        assertEquals(70, SevenSegmentDisplay.segmentCount(OutputResolution.MINUTE))
+        // HH:MM = 3+1+3 + gap/colon/gap(3) + 3+1+3 = 17; HH:MM:SS = 27.
+        assertEquals(17, SevenSegmentDisplay.width(OutputResolution.MINUTE))
+        assertEquals(27, SevenSegmentDisplay.width(OutputResolution.SECOND))
     }
 
     @Test
@@ -54,6 +59,25 @@ class SevenSegmentDisplayTest {
     }
 
     @Test
+    fun `colons sit between digit pairs and do not overlap cells`() {
+        val minuteLamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
+        val minuteColons = SevenSegmentDisplay.colons(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
+        assertEquals(
+            listOf(
+                DisplayColon(1, ColonDot.TOP, 8, 74, 0),
+                DisplayColon(1, ColonDot.BOTTOM, 8, 72, 0),
+            ),
+            minuteColons,
+        )
+        assertTrue(minuteColons.none { colon -> minuteLamps.any { it.x == colon.x && it.y == colon.y && it.z == colon.z } })
+
+        val secondColons = SevenSegmentDisplay.colons(OutputResolution.SECOND, LayoutAxis.Z_MINUS, 0, 70, 0)
+        assertEquals(4, secondColons.size)
+        assertEquals(setOf(8, 18), secondColons.map { it.x }.toSet())
+        assertEquals(setOf(74, 72), secondColons.map { it.y }.toSet())
+    }
+
+    @Test
     fun `anchor is bottom-left and rows grow upward`() {
         val lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 10, 70, 5)
 
@@ -63,28 +87,25 @@ class SevenSegmentDisplayTest {
         // Digit 0 bottom row (segment D) sits on y = 70; top row sits on y = 76.
         assertEquals(setOf(70), lamps.filter { it.digit == 0 && it.segment == SevenSegment.D }.map { it.y }.toSet())
         assertEquals(setOf(76), lamps.filter { it.digit == 0 && it.segment == SevenSegment.A }.map { it.y }.toSet())
-        // One empty column between digits: digit 1 starts at x = 10 + 4.
+        // Digit 1 starts one gap after digit 0 (x = 10 + 4); digit 2 starts after the colon zone (x = 10 + 10).
         assertEquals(14, lamps.filter { it.digit == 1 }.minOf { it.x })
+        assertEquals(20, lamps.filter { it.digit == 2 }.minOf { it.x })
     }
 
     @Test
-    fun `front marker sits in front of the bottom-left cell and faces the viewer`() {
-        assertEquals(
-            DemoBlock(-1, 70, 0, "minecraft:stone_button[face=wall,facing=west]"),
-            SevenSegmentDisplay.frontMarker(LayoutAxis.X_PLUS, 0, 70, 0),
-        )
-        assertEquals(
-            DemoBlock(1, 70, 0, "minecraft:stone_button[face=wall,facing=east]"),
-            SevenSegmentDisplay.frontMarker(LayoutAxis.X_MINUS, 0, 70, 0),
-        )
-        assertEquals(
-            DemoBlock(0, 70, -1, "minecraft:stone_button[face=wall,facing=north]"),
-            SevenSegmentDisplay.frontMarker(LayoutAxis.Z_PLUS, 0, 70, 0),
-        )
-        assertEquals(
-            DemoBlock(0, 70, 1, "minecraft:stone_button[face=wall,facing=south]"),
-            SevenSegmentDisplay.frontMarker(LayoutAxis.Z_MINUS, 0, 70, 0),
-        )
+    fun `backing panel covers the full display rectangle one layer behind`() {
+        val minuteNorth = SevenSegmentDisplay.backing(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
+        assertEquals(17 * 7, minuteNorth.size)
+        assertTrue(minuteNorth.all { it.data == SevenSegmentDisplay.BACKING_DATA })
+        assertEquals(setOf(-1), minuteNorth.map { it.z }.toSet())
+        assertEquals((0..16).toSet(), minuteNorth.map { it.x }.toSet())
+        assertEquals((70..76).toSet(), minuteNorth.map { it.y }.toSet())
+
+        val secondEast = SevenSegmentDisplay.backing(OutputResolution.SECOND, LayoutAxis.X_PLUS, 0, 70, 0)
+        assertEquals(27 * 7, secondEast.size)
+        assertEquals(setOf(1), secondEast.map { it.x }.toSet())
+        assertEquals((0..26).toSet(), secondEast.map { it.z }.toSet())
+        assertEquals((70..76).toSet(), secondEast.map { it.y }.toSet())
     }
 
     @Test
@@ -95,13 +116,12 @@ class SevenSegmentDisplayTest {
         val west = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.X_MINUS, 0, 70, 0)
 
         assertTrue(north.all { it.z == 0 })
-        assertEquals(14, north.maxOf { it.x })
+        assertEquals(16, north.maxOf { it.x })
         assertTrue(south.all { it.z == 0 })
-        assertEquals(-14, south.minOf { it.x })
-        assertEquals(setOf(14), north.filter { it.digit == 3 }.map { it.x }.let { xs -> setOf(xs.maxOrNull()) })
+        assertEquals(-16, south.minOf { it.x })
         assertTrue(east.all { it.x == 0 })
-        assertEquals(14, east.maxOf { it.z })
+        assertEquals(16, east.maxOf { it.z })
         assertTrue(west.all { it.x == 0 })
-        assertEquals(-14, west.minOf { it.z })
+        assertEquals(-16, west.minOf { it.z })
     }
 }

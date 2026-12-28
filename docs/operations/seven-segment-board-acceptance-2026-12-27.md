@@ -81,6 +81,23 @@
 - `/rtime status`：`灯牌：1 台 · 段位：68 个`、`展示方块：放置 1`、`非法方块：0`、`写入失败：0`；`server.log` 无异常/ERROR。
 - 该次验证 jar sha256 `efa5f4a9…7174b6e`；命令最简形式 `/rtime board`（自动名 `board-1`、默认 `minute`）由单元测试覆盖。
 
+## 2026-12-28 最终版验收：默认按秒 + 闪烁冒号 + 背板
+
+按维护者最终要求调整（默认 `second`、`HH:MM:SS` 形式且 `:` 每 0.5 秒闪烁、去掉按钮改为背面深板岩瓦背板）后，
+在一次性 Paper 26.3-277（`paper-26.3-277.jar`）上复验：
+
+- 布局：`minute`（便于手工验证 119 块背板），锚点 `(16, 100, 0)` facing east；显示层 `x=16`（17×7），
+  冒号点 `(16,104,8)`/`(16,102,8)`，背板 `x=17` 整面 `deepslate_tiles`（17×7 = 119 块）。
+- 方块探针（`execute if block ... run say`，均在 `server.log` 命中）：
+  - `ACTIVE_OK`（亮段=点亮红石灯）、`DARK_OK`（暗段=黑色混凝土）、`BACKING_OK`（背面整面深板岩瓦）
+  - `/rtime off wall`：`OFF_DARK_OK`（亮段变黑）、`OFF_COLON_OK`（冒号也变黑）、`OFF_BACKING_OK`（背板保留）
+  - `/rtime on wall`：`ON_ACTIVE_OK`（恢复红石灯）
+  - `/rtime remove wall`：`cleanup` 为空，`CLEAN_CELL_OK`、`CLEAN_BACKING_OK`（段位/冒号与背板均清成空气）
+- `/rtime status`：`灯牌：1 台 · 段位：70 个`、`展示方块：放置 119`、`非法方块：0`、`写入失败：0`；`server.log` 无异常/ERROR。
+- 冒号 0.5 秒闪烁由 `RedstoneDeviceManagerBoardTest > colon dots blink every half second without disturbing the digits` 单测断言
+  （模拟时钟推进 500ms 只切换两个冒号点，移动段位不变）；另 `变化` 计数在运行期间以 2 个冒号/500ms 递增。
+- 本次验证 jar sha256 `4bd581a0…f9442b`（最终 PR 构建同源）。
+
 ## 备注
 
 - 灯牌是插件直驱的，不依赖比较器/解码器/红石传播；在 Folia 上跨区块（region）仍能正确刷新，每个区块独立调度。
