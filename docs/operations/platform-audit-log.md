@@ -9,7 +9,8 @@
 - GitHub Release `v0.12.0`（tag 源 `8338739`）：`RealTime-0.12.0.jar` **2,445,928 B**，sha256 `48a49e17…b94159e`（与本地可复现构建逐字节一致）。
 - Hangar：`0.12.0` 发布成功（version id `37491`，频道 `Release`、`PAPER 26.3`、sha256 与 GitHub 一致；版本描述自动带入，主页同步并读回校验）。
 - Modrinth：版本 `0.12.0` 上传成功（version id `OZB24NFh`，`status: listed`，`paper`+`folia` / `26.3`）；项目简介/正文同步成功。
-- **待处理状态**：核查时 Modrinth 项目 `status` 为 **`rejected`**（`requested_status: approved`、`moderator_message: null`），公开页面返回 404，版本列表对 token 也不可见 → 需要维护者在 Modrinth dashboard 重新提交审核/处理拒绝；在恢复 `approved` 之前 `platform-audit.sh` 会明确失败。Hangar 的 Description（无 API）需按新权威文案手工同步。
+- **待处理状态**：核查时 Modrinth 项目 `status` 为 **`rejected`**（`requested_status: approved`、`moderator_message: null`），公开页面返回 404，版本列表对 token 也不可见 → 维护者正在 Modrinth dashboard 处理；在恢复 `approved` 之前 `platform-audit.sh` 会明确失败。
+- **2026-12-28 复核**：Hangar Description（无 API）已由维护者改为新的 102 字符权威文案，逐字一致；`platform-audit.sh --version 0.12.0` 对 Hangar 的简介/主页/版本/频道/26.3/sha256/版本描述全部通过。Modrinth 侧 summary/body/categories/license/source/game_versions/loaders 均一致，仍只剩 `status=rejected` 与 versions 404 两项（等待审核处理完成）。
 - 本轮同时把平台文案收敛为单一来源、新增 `scripts/platform-listing.py` / `scripts/platform-sync.sh`、增强 `scripts/platform-audit.sh` 逐字审计与发布后强制审计闸门。
 
 ## 2026-11-30 — v0.11.0

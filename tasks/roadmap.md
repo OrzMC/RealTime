@@ -31,7 +31,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR25 | `/rtime help <verb>`, permission-filtered help page, clickable next-step lines (`suggest_command`), clock-name validation | Complete — [#94](https://github.com/OrzMC/RealTime/pull/94) (`95596c6`), [contract](completed/PR25-help-and-clickable.md) | PR24 |
 | PR26 | Portable dev scripts: CRLF gate, jq-free JSON, SHA-256 and in-place edit fallbacks for Windows/macOS/Linux | Complete — [#95](https://github.com/OrzMC/RealTime/pull/95) (`bec8d37`), [contract](completed/PR26-script-portability.md) | — |
 | PR27 | Direct-driven seven-segment redstone-lamp board (`/rtime board`) | Complete — [#106](https://github.com/OrzMC/RealTime/pull/106), [contract](completed/PR27-seven-segment-board.md) | PR16 |
-| PR28 | Unified platform listing copy (single source), sync and blocking audit gate | In progress — [contract](PR28-unified-platform-listings.md) | PR27, PR7 |
+| PR28 | Unified platform listing copy (single source), sync and blocking audit gate | Complete — [#109](https://github.com/OrzMC/RealTime/pull/109) (`effaaec`), [contract](completed/PR28-unified-platform-listings.md) | PR27, PR7 |
 
 ## Milestones
 
