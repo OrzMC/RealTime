@@ -4,6 +4,14 @@
 >
 > 历史发布与平台状态记录。**当前权威平台文案与同步/审计规则见 [`platform-listings.md`](platform-listings.md)。**
 
+## 2026-12-28 — v0.13.0
+
+- GitHub Release `v0.13.0`（tag 源 `295ecc9`，运行 `52264800391`）：`RealTime-0.13.0.jar` **2,446,057 B**，sha256 `59b523bf5293b3041d193cf191f2512e31069e916c6c0516bf3f902121ab48b8`（与本地可复现构建逐字节一致）；dry-run `52264571869` 先行通过。
+- Hangar：`0.13.0` 发布成功（version id `37500`，频道 `Release`、`PAPER 26.3`、sha256 与 GitHub 一致；版本描述 1,158 字符自动带入；主页与简介同步逐字核对通过；`platform-audit.sh --version 0.13.0` Hangar 全 ok）。
+- Modrinth：版本 `0.13.0` 上传步骤成功（项目 `status=processing`、`requested_status=approved` 正常审核中；版本列表接口暂 404，版本对象/文件大小待 `approved` 后复核）；项目简介/正文同步逐字一致。
+- **审计口径修正（PR #114 / `295ecc9`）**：`platform-audit.sh` 允许 `processing` + `requested_status=approved`，审核中 versions 404 以 info 跳过；`rejected` / `withheld` / `draft` 仍失败。本地 `platform-audit.sh --version 0.13.0` 实时输出 `platform audit passed`。
+- 本周期含：顶层 Tab 补全修复（PR #112）、项目图标更新（PR #111）、平台文案单一事实源 + 强制审计（PR #109、PR #114）。
+
 ## 2026-12-28 — v0.12.0
 
 - GitHub Release `v0.12.0`（tag 源 `8338739`）：`RealTime-0.12.0.jar` **2,445,928 B**，sha256 `48a49e17…b94159e`（与本地可复现构建逐字节一致）。

@@ -126,7 +126,7 @@ Full command reference, permissions, wiring, cleanup queue, Folia notes and FAQ:
 HANGAR_API_TOKEN=... MODRINTH_TOKEN=... scripts/platform-sync.sh
 
 # 审计（Hangar 不需要令牌；Modrinth 需要 MODRINTH_TOKEN 才能读项目状态与公开版本列表）
-MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.12.0
+MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.13.0
 ```
 
 - `scripts/platform-sync.sh` 依次调用 `scripts/hangar-page.sh`、`scripts/modrinth-page.sh`（失败会重试），任一平台推送/读回失败即非 0；不再使用 `continue-on-error` 吞掉失败。

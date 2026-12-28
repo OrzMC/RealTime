@@ -1,6 +1,6 @@
 # PR31 — 平台审计允许 Modrinth 正常审核中项目
 
-> 状态：implemented · locally verified；待 CI + 人工审查合并 ｜ 创建：2026-12-28 ｜ 依赖：PR28
+> 状态：merged — PR #114（squash `295ecc9`，CI 10/10 全绿） ｜ 创建：2026-12-28 ｜ 依赖：PR28
 
 ## 目标
 
@@ -38,10 +38,10 @@
 
 ## 验收标准
 
-1. [ ] `processing` + `requested_status=approved` 时本地审计对 Modrinth 项目状态/文案/元数据通过，versions 404 打印 info 不失败。
-2. [ ] `rejected` / `withheld` / `draft` 仍明确失败（代码分支保留）。
-3. [ ] `bash -n scripts/platform-audit.sh` 与 `./scripts/verify.sh` 通过。
-4. [ ] 文档与 CHANGELOG 更新；PR CI 全绿。
+1. [x] `processing` + `requested_status=approved` 时本地审计对 Modrinth 项目状态/文案/元数据通过，versions 404 打印 info 不失败。
+2. [x] `rejected` / `withheld` / `draft` 仍明确失败（代码分支保留）。
+3. [x] `bash -n scripts/platform-audit.sh` 与 `./scripts/verify.sh` 通过。
+4. [x] 文档与 CHANGELOG 更新；PR CI 全绿。
 
 ## 证据
 
@@ -49,8 +49,8 @@
 |---|---|---|
 | 本地实时审计 | `MODRINTH_TOKEN=... MODRINTH_PROJECT_ID=pRGtDpaD HANGAR_PROJECT_ID=RealTime bash scripts/platform-audit.sh --version 0.12.0` → **platform audit passed**（Modrinth status=processing 通过，versions 404 以 info 跳过；Hangar 全 ok） | 2026-12-28 |
 | `./scripts/verify.sh` | BUILD SUCCESSFUL（323 tests；Release/Distribution script tests 通过）；`bash -n scripts/platform-audit.sh` 通过 | 2026-12-28 |
-| PR CI（job 列表） |  |  |
-| 合并提交 |  |  |
+| PR CI（job 列表） | PR #114 10/10 全绿：validate, verify, smoke (paper), smoke (folia), cleanup-smoke (paper), cleanup-smoke (folia), update-smoke (paper), update-smoke (folia), placeholderapi-smoke (paper), placeholderapi-smoke (folia) | 2026-12-28 |
+| 合并提交 | `295ecc9` fix(release): 平台审计允许 Modrinth 正常审核中项目 (#114) | 2026-12-28 |
 
 ## 后续
 
