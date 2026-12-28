@@ -1,4 +1,4 @@
-# PR29 — `/rtime` 顶层补全只保留固定动词
+# PR30 — `/rtime` 顶层补全只保留固定动词
 
 > 状态：implemented · locally verified；待 CI + 人工审查合并
 >
