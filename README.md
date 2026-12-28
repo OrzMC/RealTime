@@ -38,6 +38,8 @@
 
 PaperMC documents `io.papermc.paper:paper-api:26.3.build.+` for the 26.3 API line. The resolved version must be locked and reviewed after dependency resolution. See [Paper project setup](https://docs.papermc.io/paper/dev/project-setup/).
 
+**Folia notes**: lectern clocks work on Folia within a single region — verified on Folia 26.3-31 (lectern → comparator → dust → redstone lamp, 492/492 samples matching the wall clock; see the [Folia physical output acceptance](docs/operations/folia-physical-output-acceptance-2026-12-27.md)). On Folia, keep the device and its downstream circuit in the same region, keep the slot chunks loaded (`forceload` / spawn chunks), and avoid command blocks (disabled by Folia).
+
 ## Layout
 
 - `realtime-core/`: pure Kotlin/JVM time service, clock-digit encoder, lectern layout and display geometry, and the validated device model.
@@ -114,6 +116,7 @@ Implementation notes (store schema, page/level maths, scheduler safety): [redsto
 - [Development workflow](docs/development/workflow.md) (branch names, gates, PR shape, definition of done)
 - [Release process](docs/release/process.md)
 - [Hangar and Modrinth publishing](docs/release/distribution.md)
+- [Folia 26.3 physical output acceptance](docs/operations/folia-physical-output-acceptance-2026-12-27.md) (current)
 - [Seven-segment board acceptance](docs/operations/seven-segment-board-acceptance-2026-12-27.md) (current)
 - [0.8.0 updater acceptance](docs/operations/acceptance-report-0.8.0.md) (current)
 - [0.6.0 real-server acceptance](docs/operations/acceptance-report-0.6.0.md) (current)
