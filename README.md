@@ -121,6 +121,7 @@ Implementation notes (store schema, page/level maths, scheduler safety): [redsto
 - [0.8.0 updater acceptance](docs/operations/acceptance-report-0.8.0.md) (current)
 - [0.6.0 real-server acceptance](docs/operations/acceptance-report-0.6.0.md) (current)
 - [Hangar / Modrinth listing source of truth](docs/operations/platform-listings.md)
+- [Platform audit log](docs/operations/platform-audit-log.md)
 - [0.1.0 production acceptance handoff](docs/operations/production-acceptance-0.1.0.md) (historical)
 - [Analog and layout real-server acceptance](docs/operations/analog-acceptance-2026-11-25.md) (historical)
 - [Contributing](CONTRIBUTING.md)

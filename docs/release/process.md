@@ -73,12 +73,13 @@ Once the protected job finishes, audit the platform pages against
 [`../operations/platform-listings.md`](../operations/platform-listings.md):
 
 ```bash
-MODRINTH_TOKEN="$(cat ~/modrinth.token)" scripts/platform-audit.sh
+MODRINTH_TOKEN="$(cat ~/modrinth.token)" scripts/platform-audit.sh --version 0.12.0
 ```
 
-It compares name, category, licence, description lengths, links, platforms/game versions and loaders, and checks every
-Hangar version's channel, `26.3` declaration and sha256 against the released artifact. Hangar needs no credentials; the
-Modrinth half needs a token with `READ_PROJECT` and reports "cannot read" instead of passing silently when it cannot.
+`release.yml` runs this audit automatically after `scripts/platform-sync.sh`; a mismatch in the canonical summary/body,
+project status (e.g. Modrinth rejected/draft/processing), or latest version (Hangar/Modrinth version/hash/channel/loaders)
+fails the release job. Hangar needs no credentials; the Modrinth half needs a token with `READ_PROJECT`.
+`docs/operations/platform-listings.md` is the single source of truth — update the two marked blocks and run the sync/audit scripts.
 
 ## Release history
 

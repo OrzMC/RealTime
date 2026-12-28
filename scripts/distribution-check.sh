@@ -38,6 +38,9 @@ done
 
 PLUGIN_YML="$ROOT_DIR/realtime-paper/src/main/resources/plugin.yml"
 WORKFLOW="$ROOT_DIR/.github/workflows/release.yml"
+SYNC_SCRIPT="$ROOT_DIR/scripts/platform-sync.sh"
+LISTING_DOC="$ROOT_DIR/docs/operations/platform-listings.md"
+COMMAND_SYNTAX="$ROOT_DIR/realtime-paper/src/main/kotlin/cn/orzmc/realtime/paper/command/CommandSyntax.kt"
 API_VERSION="26.3"
 failures=0
 
@@ -67,9 +70,44 @@ require_pattern "$WORKFLOW" "game_versions: *\[\"$API_VERSION\"\]" "Modrinth pay
 require_pattern "$WORKFLOW" 'dependencies: *\[ *\]' "Modrinth payload sends an explicit dependencies array (the API rejects the request without it)"
 require_pattern "$WORKFLOW" 'publishPluginPublicationToHangar' "workflow invokes the Hangar publication task"
 require_pattern "$WORKFLOW" 'skip.*Hangar|skipping Hangar' "missing Hangar credentials skip instead of failing"
-require_pattern "$WORKFLOW" 'scripts/hangar-page\.sh' "release keeps the Hangar main page in sync with the repo copy"
-require_pattern "$WORKFLOW" 'scripts/modrinth-page\.sh' "release keeps the Modrinth description and body in sync with the repo copy"
+require_pattern "$WORKFLOW" 'scripts/platform-sync\.sh' "release syncs both platform pages through the unified platform-sync.sh"
+require_pattern "$WORKFLOW" 'scripts/platform-audit\.sh.*--version' "release audits platform listings after publishing (blocking gate)"
+require_pattern "$SYNC_SCRIPT" 'hangar-page\.sh' "platform-sync.sh includes the Hangar page sync"
+require_pattern "$SYNC_SCRIPT" 'modrinth-page\.sh' "platform-sync.sh includes the Modrinth page sync"
 require_pattern "$WORKFLOW" 'skipping Modrinth' "missing Modrinth credentials skip instead of failing"
+
+# The canonical platform listing must cover every public /rtime verb so adding a
+# command without updating the platform description fails locally instead of
+# drifting on Hangar/Modrinth. Pure bash/grep on purpose: verify.sh must keep
+# working on Windows without python3.
+echo
+echo "== Platform listing single source =="
+LISTING_SUMMARY="$(sed -n '/<!-- platform-summary:start -->/,/<!-- platform-summary:end -->/p' "$LISTING_DOC" 2>/dev/null | sed '1d;$d' || true)"
+LISTING_BODY_FILE="$(mktemp)"
+trap 'rm -f "$LISTING_BODY_FILE"' EXIT
+sed -n '/<!-- platform-body:start -->/,/<!-- platform-body:end -->/p' "$LISTING_DOC" 2>/dev/null | sed '1d;$d' > "$LISTING_BODY_FILE" || true
+if [[ -n "$LISTING_SUMMARY" && ! "$LISTING_SUMMARY" =~ $'\n' ]] && ! printf '%s' "$LISTING_SUMMARY" | LC_ALL=C grep -q '[^ -~]'; then
+  pass "canonical one-line summary parsed ($(printf '%s' "$LISTING_SUMMARY" | wc -c | tr -d ' ') chars, ASCII)"
+else
+  fail "platform-listings.md has no single-line ASCII summary inside platform-summary markers"
+fi
+if [[ -s "$LISTING_BODY_FILE" ]]; then
+  pass "canonical long description parsed ($(wc -c < "$LISTING_BODY_FILE" | tr -d ' ') chars)"
+else
+  fail "platform-listings.md has no long description inside platform-body markers"
+fi
+missing_verbs=""
+while IFS= read -r verb; do
+  [[ -n "$verb" ]] || continue
+  if ! grep -Fq "/rtime $verb" "$LISTING_BODY_FILE"; then
+    missing_verbs="$missing_verbs $verb"
+  fi
+done < <(grep -E '^[[:space:]]*const val (CREATE|BOARD|ON|OFF|PLACE|REMOVE|STATUS|CLEANUP|UPDATE|HELP|RELOAD) = "' "$COMMAND_SYNTAX" | sed -E 's/.*= "([^"]+)".*/\1/')
+if [[ -n "$missing_verbs" ]]; then
+  fail "platform listing long description is missing command verb(s):$missing_verbs (update docs/operations/platform-listings.md)"
+else
+  pass "canonical long description mentions every /rtime command verb from CommandSyntax"
+fi
 
 echo
 echo "== Configuration presence (report only) =="

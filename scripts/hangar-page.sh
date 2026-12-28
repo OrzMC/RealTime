@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Push the shared long description from docs/operations/platform-listings.md to
+# Push the canonical long description from docs/operations/platform-listings.md to
 # the Hangar project's main page.
 #
 # Hangar exposes PATCH /api/v1/pages/editmain/{project} for this (permission
-# `edit_page` on the project), so the page can be kept in sync from the repo
-# instead of being pasted by hand. Project settings - category, licence, links -
-# have no API and stay manual.
+# `edit_page` on the project), so the page can be kept in sync from the single
+# source of truth instead of being pasted by hand. Project settings - category,
+# licence, links, Description - have no API and stay manual (platform-audit.sh
+# checks Description verbatim against the same source).
 set -euo pipefail
-source "$(dirname "$0")/_common.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/_common.sh"
 
 SLUG="${HANGAR_PROJECT_ID:-RealTime}"
-DOC="$ROOT_DIR/docs/operations/platform-listings.md"
+DOC="${PLATFORM_LISTING_DOC:-$ROOT_DIR/docs/operations/platform-listings.md}"
+PARSER="$SCRIPT_DIR/platform-listing.py"
 API="https://hangar.papermc.io/api/v1"
 UA="OrzMC/RealTime hangar-page"
 
@@ -19,13 +22,15 @@ if [[ -z "${HANGAR_API_TOKEN:-}" ]]; then
   exit 2
 fi
 
-payload="$(python3 - "$DOC" <<'PY'
-import json, re, sys
-doc = open(sys.argv[1], encoding="utf-8").read()
-match = re.search(r"````markdown\n(.*?)\n````", doc, re.S)
-if not match:
-    sys.exit("no ```markdown block found in " + sys.argv[1])
-print(json.dumps({"content": match.group(1)}))
+listing_summary="$(python3 "$PARSER" summary "$DOC")"
+tmp="$(mktemp)"
+expected_file="$(mktemp)"
+trap 'rm -f "$tmp" "$expected_file"' EXIT
+python3 "$PARSER" body "$DOC" > "$expected_file"
+payload="$(python3 - "$expected_file" <<'PY'
+import json, pathlib, sys
+body = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").rstrip("\n")
+print(json.dumps({"content": body}))
 PY
 )"
 
@@ -40,11 +45,8 @@ if [[ -z "$jwt" ]]; then
   exit 1
 fi
 
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
-printf '%s' "$payload" > "$tmp"
-# The body must be read from a Windows-visible path when curl.exe is involved;
-# we use the Linux curl here, so a plain temp file is fine.
+tmp_payload="$tmp"
+printf '%s' "$payload" > "$tmp_payload"
 echo "== current page =="
 current="$(curl -fsS --max-time 25 -A "$UA" "$API/pages/main/$SLUG" || true)"
 echo "   ${#current} chars"
@@ -52,20 +54,26 @@ echo "   ${#current} chars"
 echo "== push =="
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -X PATCH -A "$UA" \
   -H "Authorization: Bearer $jwt" -H 'Content-Type: application/json' \
-  --data-binary "@$tmp" "$API/pages/editmain/$SLUG")"
+  --data-binary "@$tmp_payload" "$API/pages/editmain/$SLUG")"
 if [[ "$code" != "200" ]]; then
   echo "PATCH failed with HTTP $code (the token needs edit_page on project $SLUG)" >&2
   exit 1
 fi
 
 sleep 2
-updated="$(curl -fsS --max-time 25 -A "$UA" "$API/pages/main/$SLUG")"
-expected="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["content"])' "$tmp")"
-if [[ "$updated" == "$expected" ]]; then
-  echo "ok    main page updated (${#updated} chars) and verified"
-elif [[ "$updated" == "${expected%$'\n'}" ]]; then
-  echo "ok    main page updated (${#updated} chars, trailing newline trimmed by Hangar)"
+updated_file="$(mktemp)"
+trap 'rm -f "$tmp" "$expected_file" "$updated_file"' EXIT
+curl -fsS --max-time 25 -A "$UA" "$API/pages/main/$SLUG" -o "$updated_file"
+updated_len="$(wc -c < "$updated_file" | tr -d ' ')"
+if python3 - "$updated_file" "$expected_file" <<'PY'
+import pathlib, sys
+updated = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+expected = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
+raise SystemExit(0 if updated.rstrip("\n") == expected.rstrip("\n") else 1)
+PY
+then
+  echo "ok    main page updated (${updated_len} chars) and verified"
 else
-  echo "warn  page length is ${#updated}, expected ${#expected} - check https://hangar.papermc.io/$SLUG" >&2
+  echo "ERROR: Hangar main page content does not match $DOC after push (got ${updated_len} chars)" >&2
   exit 1
 fi

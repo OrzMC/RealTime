@@ -200,34 +200,6 @@ jobs:
             sleep 30
           done
 
-      # The Hangar main page is the long description in
-      # docs/operations/platform-listings.md; Hangar exposes it as a page that can
-      # be PATCHed, so the release keeps it in sync instead of relying on manual
-      # pastes. A failure here must not fail the release itself.
-      - name: Sync the Hangar main page
-        if: ${{ needs.build.outputs.dry_run != 'true' && vars.HANGAR_PROJECT_ID != '' }}
-        continue-on-error: true
-        env:
-          HANGAR_API_TOKEN: ${{ secrets.HANGAR_API_TOKEN }}
-          HANGAR_PROJECT_ID: ${{ vars.HANGAR_PROJECT_ID }}
-        run: bash scripts/hangar-page.sh
-
-      # The long description and the one-liner live in
-      # docs/operations/platform-listings.md; keep the project page in step with
-      # the repo on every release. Failure must not fail the release itself.
-      - name: Sync the Modrinth project page
-        if: ${{ needs.build.outputs.dry_run != 'true' && vars.MODRINTH_PROJECT_ID != '' }}
-        continue-on-error: true
-        env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
-        run: |
-          if [[ -z "$MODRINTH_TOKEN" ]]; then
-            echo "MODRINTH_TOKEN is not configured; skipping the project page sync."
-            exit 0
-          fi
-          bash scripts/modrinth-page.sh
-
       - name: Publish version to Modrinth
         if: ${{ needs.build.outputs.dry_run != 'true' && vars.MODRINTH_PROJECT_ID != '' }}
         env:
@@ -275,6 +247,29 @@ jobs:
             --form "data=$DATA;type=application/json" \
             --form "plugin=@dist/RealTime-$VERSION.jar;type=application/java-archive"
 
+      # Both platform pages read the single canonical copy in
+      # docs/operations/platform-listings.md through scripts/platform-listing.py.
+      # Sync only after every version is published; missing tokens are errors and
+      # failures are intentionally blocking so stale pages cannot hide in a green
+      # release job.
+      - name: Sync platform listings
+        if: ${{ needs.build.outputs.dry_run != 'true' && (vars.HANGAR_PROJECT_ID != '' || vars.MODRINTH_PROJECT_ID != '') }}
+        env:
+          HANGAR_API_TOKEN: ${{ secrets.HANGAR_API_TOKEN }}
+          HANGAR_PROJECT_ID: ${{ vars.HANGAR_PROJECT_ID }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: bash scripts/platform-sync.sh
+
+      - name: Audit platform listings
+        if: ${{ needs.build.outputs.dry_run != 'true' && (vars.HANGAR_PROJECT_ID != '' || vars.MODRINTH_PROJECT_ID != '') }}
+        env:
+          HANGAR_PROJECT_ID: ${{ vars.HANGAR_PROJECT_ID }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bash scripts/platform-audit.sh --version "$VERSION"
       - name: Summarize
         env:
           VERSION: ${{ needs.build.outputs.version }}

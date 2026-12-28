@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Push the shared long description and one-line summary from
+# Push the canonical long description and one-line summary from
 # docs/operations/platform-listings.md to the Modrinth project page.
 #
 # Modrinth exposes PATCH /v2/project/{id} (scope WRITE_PROJECT), so the one-liner
-# and the long description can be kept in sync from the repo instead of being
-# pasted by hand. Modrinth's project model calls the one-liner `description`
-# (`summary` is silently ignored). Name, slug, icon, gallery and the moderation
-# state stay manual.
+# and the long description can be kept in sync from the single source of truth.
+# Modrinth's project model calls the one-liner `description` (`summary` is
+# silently ignored). Name, slug, icon, gallery and moderation state stay manual.
 set -euo pipefail
-source "$(dirname "$0")/_common.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/_common.sh"
 
 PROJECT_ID="${MODRINTH_PROJECT_ID:-pRGtDpaD}"
-DOC="$ROOT_DIR/docs/operations/platform-listings.md"
+DOC="${PLATFORM_LISTING_DOC:-$ROOT_DIR/docs/operations/platform-listings.md}"
+PARSER="$SCRIPT_DIR/platform-listing.py"
 API="https://api.modrinth.com/v2"
 UA="OrzMC/RealTime modrinth-page"
 
@@ -23,18 +24,18 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 payload_file="$work/payload.json"
+summary_file="$work/summary.txt"
+body_file="$work/body.md"
+python3 "$PARSER" summary "$DOC" > "$summary_file"
+python3 "$PARSER" body "$DOC" > "$body_file"
 
-python3 - "$DOC" > "$payload_file" <<'PY'
-import json, re, sys
-doc = open(sys.argv[1], encoding="utf-8").read()
-body = re.search(r"````markdown\n(.*?)\n````", doc, re.S)
-summary = re.search(r"\| 一句话简介 \| (.+?) \|", doc)
-if not body or not summary:
-    sys.exit("platform-listings.md needs both a ````markdown block and a 一句话简介 row")
-text = summary.group(1).strip().strip("`").strip()
-if not text.isascii():
-    sys.exit("the 一句话简介 row must be the English one-liner used on the platform pages")
-print(json.dumps({"description": text, "body": body.group(1)}))
+python3 - "$summary_file" "$body_file" > "$payload_file" <<'PY'
+import json, pathlib, sys
+summary = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").strip()
+body = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").rstrip("\n")
+if not summary.isascii():
+    sys.exit("platform listing summary must be the English one-liner used on the platform pages")
+print(json.dumps({"description": summary, "body": body}))
 PY
 
 python3 - "$payload_file" <<'PY'
@@ -68,18 +69,19 @@ body = project.get("body") or ""
 ok = True
 if description != payload["description"]:
     print(
-        f"warn  description is {len(description)} chars, expected {len(payload['description'])} "
+        f"ERROR: description is {len(description)} chars, expected {len(payload['description'])} "
         "- a project under review may still hold the old text",
         file=sys.stderr,
     )
     ok = False
-if body != payload["body"]:
+if body.rstrip("\n") != payload["body"].rstrip("\n"):
     print(
-        f"warn  body is {len(body)} chars, expected {len(payload['body'])} "
-        "- a project under review may still hold the old text",
+        f"ERROR: body is {len(body)} chars, expected {len(payload['body'])}"
+        + (f" (project status: {project.get('status')})" if project.get("status") else ""),
         file=sys.stderr,
     )
     ok = False
-if ok:
-    print(f"ok    description ({len(description)} chars) and body ({len(body)} chars) updated and verified")
+if not ok:
+    raise SystemExit(1)
+print(f"ok    description ({len(description)} chars) and body ({len(body)} chars) updated and verified")
 PY

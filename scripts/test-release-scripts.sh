@@ -71,12 +71,15 @@ bash "$SCRIPT_DIR/distribution-check.sh" >/dev/null
 FIXTURE="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR" "$FIXTURE"' EXIT
 
-mkdir -p "$FIXTURE/realtime-paper/src/main/resources" "$FIXTURE/.github/workflows" "$FIXTURE/scripts"
+mkdir -p "$FIXTURE/realtime-paper/src/main/resources" "$FIXTURE/realtime-paper/src/main/kotlin/cn/orzmc/realtime/paper/command" "$FIXTURE/.github/workflows" "$FIXTURE/scripts" "$FIXTURE/docs/operations"
 sed 's/^folia-supported: true/folia-supported: false/' \
   "$SCRIPT_DIR/../realtime-paper/src/main/resources/plugin.yml" \
   > "$FIXTURE/realtime-paper/src/main/resources/plugin.yml"
+cp "$SCRIPT_DIR/../realtime-paper/src/main/kotlin/cn/orzmc/realtime/paper/command/CommandSyntax.kt" \
+  "$FIXTURE/realtime-paper/src/main/kotlin/cn/orzmc/realtime/paper/command/CommandSyntax.kt"
+cp "$SCRIPT_DIR/../docs/operations/platform-listings.md" "$FIXTURE/docs/operations/platform-listings.md"
 cp "$SCRIPT_DIR/../.github/workflows/release.yml" "$FIXTURE/.github/workflows/release.yml"
-cp "$SCRIPT_DIR/_common.sh" "$SCRIPT_DIR/extract-release-notes.sh" "$SCRIPT_DIR/distribution-check.sh" "$FIXTURE/scripts/"
+cp "$SCRIPT_DIR/_common.sh" "$SCRIPT_DIR/extract-release-notes.sh" "$SCRIPT_DIR/distribution-check.sh" "$SCRIPT_DIR/platform-sync.sh" "$FIXTURE/scripts/"
 cp "$SCRIPT_DIR/../CHANGELOG.md" "$FIXTURE/CHANGELOG.md"
 # _common.sh looks for a Gradle entry point and would otherwise exit 127, which
 # would make the negative assertions below pass for the wrong reason.
@@ -103,5 +106,10 @@ expect_failure_output "folia-supported" bash "$FIXTURE/scripts/distribution-chec
 replace_in_place 's|loaders: ["paper", "folia"]|loaders: ["paper"]|' "$FIXTURE/.github/workflows/release.yml"
 replace_in_place 's/^folia-supported: false/folia-supported: true/' "$FIXTURE/realtime-paper/src/main/resources/plugin.yml"
 expect_failure_output "paper and folia" bash "$FIXTURE/scripts/distribution-check.sh"
+
+# The canonical platform listing must cover every /rtime verb; removing a verb
+# from the copied source must fail the offline check.
+replace_in_place '/\/rtime board/d' "$FIXTURE/docs/operations/platform-listings.md"
+expect_failure_output "missing command verb(s): board" bash "$FIXTURE/scripts/distribution-check.sh"
 
 echo "Distribution check tests passed."
