@@ -112,12 +112,12 @@ Full command reference, permissions, wiring, cleanup queue, Folia notes and FAQ:
 | 平台 | 自动写入（脚本） | 只能网页/控制台改 |
 |---|---|---|
 | Hangar（`OrzMC/RealTime`） | 主页长描述（`PATCH /api/v1/pages/editmain/RealTime`，需 `edit_page`）；版本描述随发布自动带入 | 名称、**Description（必须逐字复制上面的「一句话简介」）**、分类 `gameplay`、关键词、链接、平台 `PAPER` |
-| Modrinth（`pRGtDpaD` / `realtimesignal`） | 一句话简介 `description` + 长描述 `body`（`PATCH /v2/project/{id}`，需 `WRITE_PROJECT`）；每次发布创建版本并在 `changelog` 写入发布说明 | 名称、slug、图标、画廊、项目分类/链接、**项目审核状态（必须为 approved；rejected / draft / processing 时页面不公开，需要维护者在 dashboard 重新提交审核）** |
+| Modrinth（`pRGtDpaD` / `realtimesignal`） | 一句话简介 `description` + 长描述 `body`（`PATCH /v2/project/{id}`，需 `WRITE_PROJECT`）；每次发布创建版本并在 `changelog` 写入发布说明 | 名称、slug、图标、画廊、项目分类/链接、**项目审核状态（`approved` 或 `processing` 且 `requested_status=approved` 可发布；`rejected` / `withheld` / `draft` 时页面不公开，需要维护者在 dashboard 处理）** |
 
 > - Hangar 的 `PATCH/PUT /api/v1/projects/{slug}` 返回 405，所以 Description 等字段没有 API；`platform-audit.sh` 会逐字核对，改完权威文案后请在 Hangar 设置页把 Description 改成同一行。
 > - Hangar 只有 `PAPER` 平台标签，Folia 支持体现在 `plugin.yml` 的 `folia-supported: true` 和描述里，不要找 Folia 平台标签。
 > - Modrinth 的简介字段名是 `description`（传 `summary` 会被静默忽略）；审核中的项目偶尔会保留旧文案，所以推送后必须读回逐字核对，不一致即失败。
-> - **状态也属于对齐的一部分**：`platform-audit.sh` 要求 Modrinth 项目 `status=approved`，且最新版本等于期望版本（Release 类型、`paper`+`folia`、`26.3`、文件大小/哈希与 GitHub Release 一致）；Hangar 最新版本必须是期望版本、Release 频道、`26.3`、sha256 与 GitHub Release 一致、版本描述非空。
+> - **状态也属于对齐的一部分**：`platform-audit.sh` 允许 Modrinth 项目为 `approved` 或 `processing`（`requested_status=approved`，即正常审核中；审核期间上传版本照常成功）。`approved` 时校验最新版本等于期望版本（Release 类型、`paper`+`folia`、`26.3`、文件大小/哈希与 GitHub Release 一致）；`processing` 时版本列表对令牌仍可能 404，审计以 info 跳过版本校验并提示审核通过后再复核；`rejected` / `withheld` / `draft` 会失败。Hangar 最新版本必须是期望版本、Release 频道、`26.3`、sha256 与 GitHub Release 一致、版本描述非空。
 
 ## 同步与审计（统一入口）
 
@@ -125,7 +125,7 @@ Full command reference, permissions, wiring, cleanup queue, Folia notes and FAQ:
 # 本地有凭据时推送两个平台页面（缺哪个平台的凭据就跳过哪个并提示）
 HANGAR_API_TOKEN=... MODRINTH_TOKEN=... scripts/platform-sync.sh
 
-# 审计（Hangar 不需要令牌；Modrinth 需要 MODRINTH_TOKEN 才能读 rejected/draft 状态与版本）
+# 审计（Hangar 不需要令牌；Modrinth 需要 MODRINTH_TOKEN 才能读项目状态与公开版本列表）
 MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.12.0
 ```
 

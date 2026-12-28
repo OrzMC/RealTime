@@ -139,7 +139,7 @@ changelog 直接使用 `CHANGELOG.md` 对应版本的段落（与 GitHub Release
 - **审核期间可以继续上传版本**（发布工作流照常工作），新版本会跟随项目一起进入审核流程，不会报错。
 - 项目公开与否**不影响**发布工作流：上传只要求 `CREATE_VERSION` 与项目 id 正确，状态由平台处理。
 - 被拒时不要重发同一个版本号（Modrinth 会返回版本号冲突）：按意见改完项目信息，用下一个 patch 版本发；或直接在 dashboard 重新提交审核（项目恢复 approved 前公开页 404）。
-- 当前发布流程在 `release.yml` 末尾会跑 `platform-audit.sh --version`，项目被拒会让发布任务变红并给出提示（不再静默忽略平台状态）。
+- 当前发布流程在 `release.yml` 末尾会跑 `platform-audit.sh --version`，项目被拒（rejected/withheld/draft）会让发布任务变红并给出提示；项目处于正常审核中（`processing` 且 `requested_status=approved`）不会阻塞发布：项目文案/元数据照常核对，隐藏的版本列表以 info 跳过，待审核通过后再重跑审计核对版本/文件大小。
 - 判定"是否已公开"只需一条匿名请求，不需要令牌：
 
   ```bash
@@ -204,7 +204,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: $MODRINTH_TOKEN" \
 `release.yml` 在版本上传完成后运行：
 
 1. `scripts/platform-sync.sh`：统一推送 Hangar 主页与 Modrinth 简介+正文（每个平台 3 次重试；配置了 project id 但缺 token 会直接失败，**不再 `continue-on-error`**）。
-2. `scripts/platform-audit.sh --version "$VERSION"`：**强制审计步骤**（失败即让发布任务变红）：逐字比对两平台简介/正文与权威来源；检查 Hangar 最新版本（预期版本、`Release`、`26.3`、sha256 与 GitHub Release 一致、版本描述非空）；检查 Modrinth 项目 `status=approved`、最新版本号/类型/loader/游戏版本/文件大小与 changelog。
+2. `scripts/platform-audit.sh --version "$VERSION"`：**强制审计步骤**（失败即让发布任务变红）：逐字比对两平台简介/正文与权威来源；检查 Hangar 最新版本（预期版本、`Release`、`26.3`、sha256 与 GitHub Release 一致、版本描述非空）；检查 Modrinth 项目状态为 `approved` 或 `processing`（`requested_status=approved`）。`approved` 时校验最新版本号/类型/loader/游戏版本/文件大小与 changelog；`processing` 审核中若版本列表仍 404，则以 info 跳过版本校验并提示通过后再复核。
 
 | 平台 | 脚本/端点 | 自动写入字段 |
 |---|---|---|
@@ -215,7 +215,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: $MODRINTH_TOKEN" \
 
 - Modrinth 的**一句话简介字段名是 `description`**，传 `summary` 会被静默忽略（HTTP 204 看起来成功）。脚本 PATCH 后会读回逐字核对，不一致直接 exit 1。
 - Hangar 的项目信息（名称/**Description**/分类/关键词/链接）**没有** API：PATCH/PUT 均 405。改了权威文案的一句话简介后，需在 Hangar 设置页同步 Description；`platform-audit.sh` 会逐字核对，不一致会失败。
-- Modrinth 项目必须处于 **approved** 状态：`rejected`（当前实测状态，需维护者在 dashboard 重新提交审核）/`processing`/`draft` 都会让审计失败并给出提示；审核期间页面不公开、版本对象不可读。
+- Modrinth 项目状态：`approved` 或正常审核中（`processing` 且 `requested_status=approved`）允许发布——审核期间上传版本照常成功，项目文案/元数据一致即可通过审计，版本列表待公开后再复核；`rejected` / `withheld` / `draft` 会让审计失败并给出提示。
 - 离线门禁：`scripts/distribution-check.sh`（`./scripts/verify.sh` 会跑）用 bash 解析同一份权威文案，要求长描述覆盖 `CommandSyntax` 的全部 `/rtime` 动词；新加命令但不更新平台文案会直接失败。
 - 本地也可以直接同步：`HANGAR_API_TOKEN=... MODRINTH_TOKEN=... scripts/platform-sync.sh`，然后执行审计：
 
@@ -223,7 +223,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: $MODRINTH_TOKEN" \
   MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.12.0
   ```
 
-  （Hangar 审计不需要令牌；Modrinth 审计必须带 `MODRINTH_TOKEN` 才能看到 rejected/processing 项目状态与版本。）
+  （Hangar 审计不需要令牌；Modrinth 审计必须带 `MODRINTH_TOKEN` 才能看到审核中项目状态与版本列表。）
 
 ## 5. 校验与演练
 
