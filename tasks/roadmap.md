@@ -35,7 +35,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR29 | Project icon refresh (SVG and PNG) | Complete — [#111](https://github.com/OrzMC/RealTime/pull/111) (`c9d8825`), [contract](completed/PR29-icon-refresh.md) | — |
 | PR30 | Top-level `/rtime` tab completion lists fixed verbs only | Complete — [#112](https://github.com/OrzMC/RealTime/pull/112) (`7be3e3a`), [contract](completed/PR30-top-level-completion-verbs.md) | — |
 | PR31 | Allow Modrinth under-review (processing) projects in the platform audit | Complete — [#114](https://github.com/OrzMC/RealTime/pull/114) (`295ecc9`), [contract](completed/PR31-modrinth-under-review-audit.md) | PR28 |
-| PR32 | Reusable preview-media compression and GitHub Release distribution workflow | In progress — [contract](PR32-media-workflow.md) | — |
+| PR32 | Reusable preview-media compression and GitHub Release distribution workflow | Complete — [#116](https://github.com/OrzMC/RealTime/pull/116) (`9b5b519`), [contract](completed/PR32-media-workflow.md) | — |
 
 ## Milestones
 
