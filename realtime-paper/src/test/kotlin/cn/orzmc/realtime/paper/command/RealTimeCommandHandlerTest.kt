@@ -148,7 +148,7 @@ class RealTimeCommandHandlerTest {
         assertEquals("wall", request.name)
         assertEquals(OutputResolution.SECOND, request.resolution)
         assertTrue(request.outputs.isEmpty())
-        assertEquals(27 * 7, request.demoBlocks.size)
+        assertEquals(29 * 9, request.demoBlocks.size)
         assertEquals(setOf("minecraft:black_concrete"), request.demoBlocks.map { it.material }.toSet())
         assertEquals(cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT, request.kind)
         assertTrue(request.lamps.isEmpty())
@@ -177,7 +177,7 @@ class RealTimeCommandHandlerTest {
         assertEquals(OutputResolution.SECOND, request.resolution)
         assertEquals(126, request.pixels.size)
         assertEquals(4, request.colons.size)
-        assertEquals(27 * 7, request.demoBlocks.size)
+        assertEquals(29 * 9, request.demoBlocks.size)
         assertTrue(target.messages.any { it.contains("board-2") && it.contains("130") }, target.messages.toString())
     }
 
@@ -193,15 +193,15 @@ class RealTimeCommandHandlerTest {
         assertEquals(OutputResolution.MINUTE, request.resolution)
         assertEquals(84, request.pixels.size)
         assertEquals(2, request.colons.size)
-        assertEquals(17 * 7, request.demoBlocks.size)
+        assertEquals(19 * 9, request.demoBlocks.size)
         assertEquals(setOf(-3), request.pixels.map { it.z }.toSet())
         assertEquals(10, request.pixels.minOf { it.x })
         assertEquals(70, request.pixels.maxOf { it.y })
         assertEquals(26, request.pixels.maxOf { it.x })
         // Viewer faces north: backing sits behind the wall plane (north = -z), 17×7.
         assertEquals(setOf(-4), request.demoBlocks.map { it.z }.toSet())
-        assertEquals((10..26).toSet(), request.demoBlocks.map { it.x }.toSet())
-        assertEquals((64..70).toSet(), request.demoBlocks.map { it.y }.toSet())
+        assertEquals((9..27).toSet(), request.demoBlocks.map { it.x }.toSet())
+        assertEquals((63..71).toSet(), request.demoBlocks.map { it.y }.toSet())
     }
 
     @Test

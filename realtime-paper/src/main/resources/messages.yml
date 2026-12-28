@@ -63,7 +63,7 @@ command:
     conflict: '{prefix}&c这个位置已经被占用：&f{x}, {y}, {z}'
   board:
     built: '{prefix}&a已建好七段灯牌 &f{name} &8· &7{resolution} · &7{lamps} 个段位 &8· {state}'
-    hint: '{prefix}&7默认 second（27×7、130 段，含闪烁冒号），&fminute &7为 17×7、86 段；数字用 3×7 点阵显示 HH:MM:SS/HH:MM（冒号每 0.5 秒闪烁），背面是一整面黑色混凝土背板；&f/rtime off {name}&7 熄灭为黑（保留段位/背板）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。'
+    hint: '{prefix}&7默认 second（27×7、130 段，含闪烁冒号），&fminute &7为 17×7、86 段；数字用 3×7 点阵显示 HH:MM:SS/HH:MM（冒号每 0.5 秒闪烁），背面是一整面黑色混凝土背板（四周各外扩 1 格形成黑色边框）；&f/rtime off {name}&7 熄灭为黑（保留段位/背板）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。'
     unknown-option: '{prefix}&c不认识的参数：&f{value} &7（可用：second / minute / at <x y z> / facing <朝向>）'
   place:
     success: '{prefix}&a槽 {bit} 已放到 &f{x}, {y}, {z}&a，讲台已立起。'
@@ -130,7 +130,7 @@ command:
     footer: '{prefix}&7名字、槽位号、清理任务 ID 都能 Tab 补全；&f/rtime help <动词>&7 只看一条；&fmanual &7建一台自己摆位的钟，&fnodisplay &7不放比较器/灯。'
     unknown: '{prefix}&c没有这个动词：&f{verb} &7（&f/rtime help&7 看全部）'
     create-note: '{prefix}&7默认原点：准星方块外侧的空中那格（没对着方块就是站着那格）；&fmanual &7建完是关机状态，需要逐个 &fplace&7；&fnodisplay &7不放比较器/灯。'
-    board-note: '{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond（默认）&7= 6 位 130 段（27×7，126 点阵格 + 4 冒号点），&fminute &7= 4 位 86 段（17×7，84 + 2）；每个数字是 3×7 点阵（亮=红石灯、暗=黑色混凝土），笔画连贯（0 边框连续、1/4/7 右列通高）；背面为黑色混凝土背板（挡住反面，墙上的既有方块会被保留）；冒号每 0.5 秒闪烁；灯位只能是空气或灯牌自己的方块。'
+    board-note: '{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond（默认）&7= 6 位 130 段（27×7，126 点阵格 + 4 冒号点），&fminute &7= 4 位 86 段（17×7，84 + 2）；每个数字是 3×7 点阵（亮=红石灯、暗=黑色混凝土），笔画连贯（0 边框连续、1/4/7 右列通高、8 边框+中横）；背面为黑色混凝土背板并在上下左右各外扩 1 格形成黑色边框（挡住反面，墙上的既有方块会被保留）；冒号每 0.5 秒闪烁；灯位只能是空气或灯牌自己的方块。'
     toggle-note: '{prefix}&7关机只是取走讲台里的书：讲台留着，比较器读数归零；开机前所有槽位都要有位置。'
     place-note: '{prefix}&7开着的钟会先自动关机；坐标可写 &f~&7/&f~N&7；手工摆位后这台钟不再有展示方块。'
     remove-note: '{prefix}&7开着的钟会先自动关机；方块进清理队列，用 &f/rtime cleanup&7 查看。'

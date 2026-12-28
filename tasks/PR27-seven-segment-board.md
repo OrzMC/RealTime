@@ -58,7 +58,7 @@
 - 每位数字 3 格宽、7 格高，同组两位间隔 1 列，两组之间 3 列冒号区（空列/冒号列/空列），显示格式 `HH:MM:SS` / `HH:MM`；
   新板用完整 **3×7 点阵字形**（21 格/位，笔画连贯：0 边框连续、1/4/7 右列通高），`second` = 6 位 + 2 冒号 = **126 + 4 = 130 段**（27×7），
   `minute` = 4 位 + 1 冒号 = **84 + 2 = 86 段**（17×7）；旧版 7 段条数据仍可加载（重建后获得新字形）。冒号上下两点在 7 行网格的第 2/4 行，每 0.5 秒整体亮/灭闪烁。
-- 高对比度：亮格/亮冒号 = `redstone_lamp[lit=true]`，暗格/暗冒号 = `black_concrete`；显示层后一整层同色 `black_concrete` 背板（宽×7）挡住背面，正反面一眼区分；贴墙时既有墙方块保留不覆盖。
+- 高对比度：亮格/亮冒号 = `redstone_lamp[lit=true]`，暗格/暗冒号 = `black_concrete`；显示层后一整层同色 `black_concrete` 背板并在上/下/左/右各外扩 1 格形成黑色边框（padding），正反面一眼区分；贴墙时既有墙方块保留不覆盖；像素板加载时由 `inferBoard` 自动重建带边框的背板。
 - `off`：所有格子/冒号变黑（保留格子与背板）；`on`：恢复显示与闪烁；`remove`：清理队列拆除格子/冒号/背板（贴墙方块保留）；`place` 明确拒绝灯牌（没有槽位）。
 - 灯牌与讲台钟共享名字空间；设备名 `board` 成为命令保留字。
 
@@ -80,7 +80,7 @@
 
 | 项 | 结果 | 时间 |
 |---|---|---|
-| `./scripts/verify.sh` | 全绿（319 tests；Gradle clean check spotlessCheck build + release 脚本自检 + distribution-check） | 2026-12-28 |
+| `./scripts/verify.sh` | 全绿（321 tests；Gradle clean check spotlessCheck build + release 脚本自检 + distribution-check） | 2026-12-28 |
 | PR CI（job 列表） |  |  |
 | 真机/冒烟 | Paper 26.3-278 + Folia 26.3-31：`/rtime board` 创建 102 灯、探针 `mismatches=0`（Folia 跨 2 chunk）、off/on/remove+cleanup 通过；发现并修 `physics=false`；2026-12-28 v2/v3 Paper 26.3-277 复验（黑色混凝土、按钮→背板、默认 second+闪烁冒号）；v4（3×7 点阵字形修复 0/1/4/7 断开，背板改黑色混凝土）Paper 26.3-277 方块探针：点阵格/暗格/背板、off/on、remove 清理全部通过，无 ERROR | 2026-12-28 |
 | 合并提交 |  |  |

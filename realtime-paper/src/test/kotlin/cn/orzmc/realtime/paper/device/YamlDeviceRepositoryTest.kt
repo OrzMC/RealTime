@@ -157,6 +157,39 @@ class YamlDeviceRepositoryTest {
     }
 
     @Test
+    fun `loading a pixel board regenerates its backing panel with the one-block border`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val fresh = board()
+        val oldBacking =
+            fresh.demoBlocks.filter { block ->
+                block.y in 64..70 && block.z in 0..16
+            }
+        assertEquals(17 * 7, oldBacking.size)
+        val old =
+            fresh.let { device ->
+                RedstoneDevice(
+                    device.id,
+                    device.name,
+                    device.worldName,
+                    device.enabled,
+                    device.outputs,
+                    device.resolution,
+                    oldBacking,
+                    device.kind,
+                    device.lamps,
+                    device.colons,
+                    device.pixels,
+                )
+            }
+        repository.save(DeviceStoreSnapshot(listOf(old)))
+
+        val loaded = repository.loadStore().devices.single()
+        assertEquals(19 * 9, loaded.demoBlocks.size)
+        assertEquals((63..71).toSet(), loaded.demoBlocks.map { it.y }.toSet())
+        assertEquals((-1..17).toSet(), loaded.demoBlocks.map { it.z }.toSet())
+    }
+
+    @Test
     fun `legacy segment-cell board still loads without losing its lamps`() {
         val repository = YamlDeviceRepository(temporaryDirectory.toFile())
         val legacy =
@@ -224,8 +257,8 @@ class YamlDeviceRepositoryTest {
         val loaded = repository.loadStore().cleanupJobs.single()
         assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
         assertTrue(loaded.outputs.isEmpty())
-        assertEquals(17 * 7 + 84 + 2, loaded.display.size)
-        assertEquals(17 * 7, loaded.display.count { it.block.material == "minecraft:black_concrete" })
+        assertEquals(19 * 9 + 84 + 2, loaded.display.size)
+        assertEquals(19 * 9, loaded.display.count { it.block.material == "minecraft:black_concrete" })
         assertEquals(84 + 2, loaded.display.count { it.block.material == "minecraft:redstone_lamp" })
         assertEquals(loaded, job)
     }

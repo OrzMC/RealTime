@@ -119,6 +119,19 @@
 新增单测断言 8 的中心列在第 1/2/4/5 行必须为暗。验证 jar sha256 `f55c3f82…534e020`，
 `./scripts/verify.sh` 全绿（319 tests）。
 
+## 2026-12-28 补充：背板四周 1 格黑色边框（padding）
+
+根据反馈在背板上/下/左/右各外扩 1 格黑色混凝土：显示层不变，背板面积变为 `(宽+2) × 9`
+（`second` 29×9 = 261 块，`minute` 19×9 = 171 块）；像素板加载时由 `inferBoard` 从像素坐标恢复锚点/朝向并
+自动重建带边框背板，旧的窄背板数据无需重建。
+
+一次性 Paper 26.3-277 复验（seed 一个 pixel minute 板 + 旧 17×7 无边框背板数据，锚点 `(16, 200, 0)` facing east）：
+- `/rtime status`：`灯牌：1 台 · 段位：86 个`、`展示方块：放置 171`、`非法方块：0`、`写入失败：0`。
+- 边界探针命中：`CORNER_BL_OK`（`17,199,-1` 左下 padding 角）、`CORNER_TR_OK`（`17,207,17` 右上 padding 角）、
+  `BACKING_OK`（中心背板），证明旧数据被自动扩为带边框背板。
+- `/rtime remove wall` 后 `cleanup` 为空，`CLEAN_MARGIN_OK`、`CLEAN_CENTER_OK`（边框与中心背板均清成空气）；无 ERROR。
+- 验证 jar sha256 `fa8eaf04…f6a29fe`；`./scripts/verify.sh` 全绿（321 tests）。
+
 ## 备注
 
 - 灯牌是插件直驱的，不依赖比较器/解码器/红石传播；在 Folia 上跨区块（region）仍能正确刷新，每个区块独立调度。

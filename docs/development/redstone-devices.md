@@ -105,11 +105,13 @@ static black-concrete backing panel one block behind the cell plane.
   readable. Everything is written with `applyPhysics=false` (`setBlockData(..., false)`) so a redstone lamp never
   recalculates `lit` from absent redstone power on a neighbour update (a physics=true write made almost every lamp go dark
   on the real server).
-- **Backing panel**: `SevenSegmentDisplay.backing` returns one full `width × 7` rectangle of `minecraft:black_concrete`
-  one block behind the cell plane (opposite the viewer). It hides the cell backs so front/back are unambiguous and gives
-  front gaps a matching black recessed backdrop. Persisted as the board's `demo:` list (non-overlapping with cells). When
-  mounted on an existing wall, backing positions that already contain non-air blocks are left untouched (wall serves as
-  the backing, no invalid output); cleanup also leaves such non-owned wall blocks alone.
+- **Backing panel**: `SevenSegmentDisplay.backing` returns one full `(width + 2) × 9` rectangle of `minecraft:black_concrete`
+  one block behind the cell plane (opposite the viewer), padded by one black block on all four sides (`BACKING_MARGIN=1`).
+  That border gives the clock visible padding around the glyphs, hides the cell backs so front/back are unambiguous and
+  gives front gaps a matching black recessed backdrop. Persisted as the board's `demo:` list (non-overlapping with cells).
+  When mounted on an existing wall, backing positions that already contain non-air blocks are left untouched (wall serves
+  as the backing, no invalid output); cleanup also leaves such non-owned wall blocks alone. On load, pixel boards
+  regenerate `demo:` from their pixels via `inferBoard` so older no-border backing data is expanded automatically.
 - **On/off**: `off` turns every glyph/colon cell into black concrete (structure and backing stay); `on` resumes the
   lit/dark pattern and blinking colon. **Cleanup**: retiring a board queues every glyph/legacy-lamp/colon cell as a
   display cleanup entry (`minecraft:redstone_lamp`) plus the backing panel; the cleanup manager accepts `redstone_lamp`
@@ -173,9 +175,9 @@ cleanup-jobs: []
 A board entry has `kind: seven-segment`, `outputs: []`, `pixels:` entries such as
 `{ digit: 0, row: 0, column: 0, x: 100, y: 70, z: 100 }` (21 per digit), a `colons:` list such as
 `{ separator: 1, dot: TOP, x: 108, y: 69, z: 100 }`, and a `demo:` backing panel of `minecraft:black_concrete`
-(`width × 7`, one block behind the cell plane). Schema 7 files load and rewrite in place as schema 8; existing lectern
-devices keep their outputs/demo blocks and gain `kind: lectern`/`lamps: []`. Legacy segment boards keep their `lamps:`
-entries; new boards write `pixels:` and leave `lamps: []`.
+(`(width + 2) × 9`, one block behind the cell plane, one-block black border on every side). Schema 7 files load and
+rewrite in place as schema 8; existing lectern devices keep their outputs/demo blocks and gain `kind: lectern`/`lamps: []`.
+Legacy segment boards keep their `lamps:` entries; new boards write `pixels:` and leave `lamps: []`.
 
 Device IDs must be unique. Slot indexes must cover `0` through `digitCount - 1` exactly once (0–3 for `minute`, 0–5 for `second`). Output coordinates must be unique within a device and across all devices in the same world. World names are used for configuration convenience; changing a world's name requires updating this file.
 

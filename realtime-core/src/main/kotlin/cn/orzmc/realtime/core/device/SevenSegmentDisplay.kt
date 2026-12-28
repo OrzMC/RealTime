@@ -117,6 +117,9 @@ object SevenSegmentDisplay {
     /** Aesthetic dark backing material placed one block behind the cell plane. */
     const val BACKING_DATA: String = "minecraft:black_concrete"
 
+    /** Extra black-concrete margin around the cell rectangle on all four sides. */
+    const val BACKING_MARGIN: Int = 1
+
     /** Cells in one digit's full 3×7 pixel glyph matrix. */
     const val PIXELS_PER_DIGIT: Int = 21
 
@@ -375,12 +378,14 @@ object SevenSegmentDisplay {
     }
 
     /**
-     * Full one-block-deep backing panel behind the display rectangle.
+     * Full one-block-deep backing panel behind the display rectangle, padded by
+     * [BACKING_MARGIN] black-concrete blocks on every side so the clock has a
+     * visible frame/margin around the glyphs.
      *
-     * One layer opposite the viewer, covering the whole width × 7 height, so the
-     * back side is a clean dark panel (no mirrored digits) and front gaps show a
-     * dark recessed backdrop. When the board is mounted on an existing wall those
-     * positions already contain wall blocks; the manager leaves them untouched.
+     * One layer opposite the viewer, covering `(width + 2) × (7 + 2)`, so the back
+     * side is a clean dark panel (no mirrored digits) and the front shows a black
+     * padded backdrop. When the board is mounted on an existing wall those positions
+     * already contain wall blocks; the manager leaves them untouched.
      */
     fun backing(
         resolution: OutputResolution,
@@ -397,20 +402,72 @@ object SevenSegmentDisplay {
                 LayoutAxis.Z_PLUS -> 0 to 1
                 LayoutAxis.Z_MINUS -> 0 to -1
             }
+        val margin = BACKING_MARGIN
         return buildList {
-            for (column in 0 until width(resolution)) {
-                for (rowFromTop in 0 until DIGIT_HEIGHT) {
-                    val height = DIGIT_HEIGHT - 1 - rowFromTop
+            for (column in -margin until width(resolution) + margin) {
+                for (heightOffset in -margin..(DIGIT_HEIGHT - 1 + margin)) {
                     add(
                         DemoBlock(
                             x = originX + column * step.first + behind.first,
-                            y = originY + height,
+                            y = originY + heightOffset,
                             z = originZ + column * step.second + behind.second,
                             data = BACKING_DATA,
                         ),
                     )
                 }
             }
+        }
+    }
+
+    /** Geometry recovered from a complete pixel grid (used to normalise older backing data). */
+    data class InferredBoard(
+        val resolution: OutputResolution,
+        val axis: LayoutAxis,
+        val originX: Int,
+        val originY: Int,
+        val originZ: Int,
+    )
+
+    /**
+     * Recovers anchor/axis of a pixel board from its glyph cells, so stored backing
+     * panels can be regenerated with the current margin after layout updates.
+     */
+    fun inferBoard(
+        pixels: List<DisplayPixel>,
+        resolution: OutputResolution,
+    ): InferredBoard? {
+        if (pixels.isEmpty()) return null
+        val first = pixels.first()
+        val planeX = pixels.all { it.x == first.x }
+        val planeZ = pixels.all { it.z == first.z }
+        val originY = pixels.minOf { it.y }
+        val digit0 = pixels.filter { it.digit == 0 }
+        val digit1 = pixels.filter { it.digit == 1 }
+        if (digit0.isEmpty() || digit1.isEmpty()) return null
+        return when {
+            planeX && !planeZ -> {
+                val sign = if (digit1.minOf { it.z } > digit0.minOf { it.z }) 1 else -1
+                val originZ = if (sign > 0) pixels.minOf { it.z } else pixels.maxOf { it.z }
+                InferredBoard(
+                    resolution,
+                    if (sign > 0) LayoutAxis.X_PLUS else LayoutAxis.X_MINUS,
+                    first.x,
+                    originY,
+                    originZ,
+                )
+            }
+            planeZ && !planeX -> {
+                val sign = if (digit1.minOf { it.x } > digit0.minOf { it.x }) 1 else -1
+                val originX = if (sign > 0) pixels.minOf { it.x } else pixels.maxOf { it.x }
+                InferredBoard(
+                    resolution,
+                    if (sign > 0) LayoutAxis.Z_MINUS else LayoutAxis.Z_PLUS,
+                    originX,
+                    originY,
+                    first.z,
+                )
+            }
+            else -> null
         }
     }
 

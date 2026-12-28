@@ -87,7 +87,7 @@ See [isolated Agent worktrees](docs/development/agent-worktrees.md) for the mult
   `second` = `HH:MM:SS`, add `minute` for the smaller `HH:MM` clock) builds connected 3×7 pixel glyphs (21 cells per
   digit) in front of the player and drives each cell directly from the wall clock: lit = redstone lamp, dark = black
   concrete for strong daylight contrast, blinking `:` separators every 0.5 s, and a matching black-concrete backing panel
-  behind the cells so the back is flat and unmistakable. No decoder to build and no comparator wiring needed; it shows
+  behind the cells (padded one block on every side as a black border) so the back is flat and unmistakable. No decoder to build and no comparator wiring needed; it shows
   the same time digits as the signal clocks (no date yet), shares `on`/`off`/`remove` and the cleanup queue, and is safe
   across Folia regions because cells are independent blocks.
 - **Durable lifecycle**: turning a clock off keeps its lecterns and drops the book (comparator reads 0); `remove`

@@ -90,8 +90,8 @@ be retried from `/rtime cleanup retry` once an operator fixes the block.
 A second device kind is a **direct-driven seven-segment board** (`/rtime board`; name and options optional, default
 `second`, auto name `board-N`): it shows the same time digits (`HH:MM` / `HH:MM:SS`) directly by writing 3×7 pixel
 glyphs as `redstone_lamp[lit=true]` / `black_concrete`, with blinking `:` separators (0.5 s phase), without lecterns or
-a redstone decoder. A `black_concrete` backing panel sits one block behind the cells so the back is flat and
-front/back are unambiguous. It uses the same lifecycle (`on`/`off`/`remove`, cleanup queue, limits/areas), shares the
+a redstone decoder. A `black_concrete` backing panel (padded one block on every side) sits one block behind the cells
+so the back is flat and front/back are unambiguous, with a visible black border around the glyphs. It uses the same lifecycle (`on`/`off`/`remove`, cleanup queue, limits/areas), shares the
 device name space, occupies an explicit pixel grid in core (`SevenSegmentDisplay`), and turns all cells dark concrete
 when off. Legacy segment-cell boards remain loadable until recreated.
 

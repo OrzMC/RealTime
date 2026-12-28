@@ -153,20 +153,43 @@ class SevenSegmentDisplayTest {
     }
 
     @Test
-    fun `backing panel covers the full display rectangle one layer behind`() {
+    fun `backing panel pads the display rectangle by one black block on every side`() {
         val minuteNorth = SevenSegmentDisplay.backing(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
-        assertEquals(17 * 7, minuteNorth.size)
+        assertEquals(19 * 9, minuteNorth.size)
         assertTrue(minuteNorth.all { it.data == SevenSegmentDisplay.BACKING_DATA })
         assertEquals("minecraft:black_concrete", SevenSegmentDisplay.BACKING_DATA)
         assertEquals(setOf(-1), minuteNorth.map { it.z }.toSet())
-        assertEquals((0..16).toSet(), minuteNorth.map { it.x }.toSet())
-        assertEquals((70..76).toSet(), minuteNorth.map { it.y }.toSet())
+        assertEquals((-1..17).toSet(), minuteNorth.map { it.x }.toSet())
+        assertEquals((69..77).toSet(), minuteNorth.map { it.y }.toSet())
 
         val secondEast = SevenSegmentDisplay.backing(OutputResolution.SECOND, LayoutAxis.X_PLUS, 0, 70, 0)
-        assertEquals(27 * 7, secondEast.size)
+        assertEquals(29 * 9, secondEast.size)
         assertEquals(setOf(1), secondEast.map { it.x }.toSet())
-        assertEquals((0..26).toSet(), secondEast.map { it.z }.toSet())
-        assertEquals((70..76).toSet(), secondEast.map { it.y }.toSet())
+        assertEquals((-1..27).toSet(), secondEast.map { it.z }.toSet())
+        assertEquals((69..77).toSet(), secondEast.map { it.y }.toSet())
+    }
+
+    @Test
+    fun `inferBoard recovers anchor and axis from a pixel grid`() {
+        val cases =
+            listOf(
+                SevenSegmentDisplay.InferredBoard(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 10, 70, 5),
+                SevenSegmentDisplay.InferredBoard(OutputResolution.MINUTE, LayoutAxis.Z_PLUS, 10, 70, 5),
+                SevenSegmentDisplay.InferredBoard(OutputResolution.MINUTE, LayoutAxis.X_PLUS, 10, 70, 5),
+                SevenSegmentDisplay.InferredBoard(OutputResolution.MINUTE, LayoutAxis.X_MINUS, 10, 70, 5),
+            )
+        cases.forEach { expected ->
+            val pixels =
+                SevenSegmentDisplay.pixels(
+                    OutputResolution.MINUTE,
+                    expected.axis,
+                    expected.originX,
+                    expected.originY,
+                    expected.originZ,
+                )
+            val inferred = SevenSegmentDisplay.inferBoard(pixels, OutputResolution.MINUTE)
+            assertEquals(expected, inferred)
+        }
     }
 
     @Test

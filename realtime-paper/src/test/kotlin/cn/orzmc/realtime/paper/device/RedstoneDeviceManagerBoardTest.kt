@@ -67,7 +67,7 @@ class RedstoneDeviceManagerBoardTest {
             assertEquals(Material.REDSTONE_LAMP, fixture.typeAt(colon.x, colon.y, colon.z))
             assertTrue(fixture.litAt(colon.x, colon.y, colon.z))
         }
-        assertEquals(17 * 7, board.demoBlocks.size)
+        assertEquals(19 * 9, board.demoBlocks.size)
         assertTrue(
             board.demoBlocks.all {
                 fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE

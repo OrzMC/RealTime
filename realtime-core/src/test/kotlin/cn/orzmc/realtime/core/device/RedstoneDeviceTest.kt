@@ -182,7 +182,7 @@ class RedstoneDeviceTest {
                 kind = DeviceKind.SEVEN_SEGMENT,
                 lamps = lamps,
             )
-        assertEquals(17 * 7, withBacking.demoBlocks.size)
+        assertEquals(19 * 9, withBacking.demoBlocks.size)
         assertThrows(IllegalArgumentException::class.java) {
             RedstoneDevice(
                 UUID.randomUUID(),

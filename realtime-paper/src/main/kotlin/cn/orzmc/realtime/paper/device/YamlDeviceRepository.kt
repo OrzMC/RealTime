@@ -10,6 +10,7 @@ import cn.orzmc.realtime.core.device.DisplayPixel
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
 import cn.orzmc.realtime.core.device.SevenSegment
+import cn.orzmc.realtime.core.device.SevenSegmentDisplay
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
@@ -330,8 +331,38 @@ class YamlDeviceRepository(
         val lamps = parseLamps(raw, context)
         val colons = parseColons(raw, context)
         val pixels = parsePixels(raw, context)
+        // Pixel boards always derive their backing panel from the current layout
+        // (including the 1-block black border), which upgrades older backing data.
+        val normalizedDemoBlocks =
+            if (kind == DeviceKind.SEVEN_SEGMENT && pixels.isNotEmpty()) {
+                SevenSegmentDisplay
+                    .inferBoard(pixels, resolution)
+                    ?.let { inferred ->
+                        SevenSegmentDisplay.backing(
+                            resolution,
+                            inferred.axis,
+                            inferred.originX,
+                            inferred.originY,
+                            inferred.originZ,
+                        )
+                    } ?: demoBlocks
+            } else {
+                demoBlocks
+            }
         return try {
-            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks, kind, lamps, colons, pixels)
+            RedstoneDevice(
+                id,
+                name,
+                worldName,
+                enabled,
+                outputs,
+                resolution,
+                normalizedDemoBlocks,
+                kind,
+                lamps,
+                colons,
+                pixels,
+            )
         } catch (exception: IllegalArgumentException) {
             throw DeviceRepositoryException("$context is invalid: ${exception.message}", exception)
         }
