@@ -1,8 +1,6 @@
 # PR30 — `/rtime` 顶层补全只保留固定动词
 
-> 状态：implemented · locally verified；待 CI + 人工审查合并
->
-> 完成后整体移动到 `tasks/completed/` 并把状态改成 `merged`，证据栏填真实命令输出 / PR CI。
+> 状态：merged — PR #112（squash `7be3e3a`，CI 10/10 全绿）
 
 ## 目标
 
@@ -45,20 +43,20 @@
 
 ## 验收标准
 
-1. [ ] 单测：`CommandCompletionTest` 顶层补全仅返回权限过滤后的动词；即使 50 台设备也不含钟名。
-2. [ ] 单测：`on/off/place/remove` 后的钟名补全仍正常；`/rtime <钟名>` 仍可解析并由 handler 展示。
-3. [ ] 单测/交互：`/rtime` 概览每条设备行带 `suggestCommand("/rtime <name>")`。
-4. [ ] `./scripts/verify.sh` 全绿。
-5. [ ] 文档与 CHANGELOG `[Unreleased]` 更新。
+1. [x] 单测：`CommandCompletionTest` 顶层补全仅返回权限过滤后的动词；即使 50 台设备也不含钟名。
+2. [x] 单测：`on/off/place/remove` 后的钟名补全仍正常；`/rtime <钟名>` 仍可解析并由 handler 展示。
+3. [x] 单测/交互：`/rtime` 概览每条设备行带 `suggestCommand("/rtime <name>")`。
+4. [x] `./scripts/verify.sh` 全绿。
+5. [x] 文档与 CHANGELOG `[Unreleased]` 更新（发布时归入 0.13.0）。
 
 ## 证据
 
 | 项 | 结果 | 时间 |
 |---|---|---|
 | `./scripts/verify.sh` | BUILD SUCCESSFUL（323 tests，0 failures/errors/skipped；spotlessCheck + build + Release/Distribution script tests 通过） | 2026-12-28 |
-| PR CI（job 列表） |  |  |
-| 真机/冒烟 | 补全为纯函数单测覆盖；发布后可由维护者开服复核（本任务无世界/方块行为改动） |  |
-| 合并提交 |  |  |
+| PR CI（job 列表） | PR #112 10/10 全绿：validate, verify, smoke (paper), smoke (folia), cleanup-smoke (paper), cleanup-smoke (folia), update-smoke (paper), update-smoke (folia), placeholderapi-smoke (paper), placeholderapi-smoke (folia) | 2026-12-28 |
+| 真机/冒烟 | 补全为纯函数单测覆盖；发布后可由维护者开服复核（本任务无世界/方块行为改动） | 2026-12-28 |
+| 合并提交 | `7be3e3a` fix(command): 顶层 Tab 补全只保留固定动词，不再混入设备名 (#112) | 2026-12-28 |
 
 ## 后续
 
