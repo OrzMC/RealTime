@@ -1,9 +1,7 @@
 # PR27 — 直驱七段红石灯牌（`/rtime board`）
 
-> 状态：implemented · locally verified · real-server verified (Paper/Folia)；待 CI 全绿 + 人工审查合并
+> 状态：merged — PR #106（maintainer manual acceptance passed，CI 10/10 全绿）
 > 创建：2026-12-27 ｜ 依赖：PR16（analog 编码）、PR18（展示方块）
->
-> 完成后整体移动到 `tasks/completed/` 并把状态改成 `merged`（或 `released`），证据栏填真实命令输出 / 单测名 / CI job。
 
 ## 目标
 
@@ -64,12 +62,11 @@
 
 ## 验收标准
 
-1. [x] 可执行检查：真实 Paper 26.3-278 + Folia 26.3-31 上通过模拟玩家调用 `/rtime board wall2 at 0 100 0 facing east`
-   → 生成 102 盏红石灯并按墙上时钟点亮（Paper/Folia 探针均 `mismatches=0`；Folia 跨 2 区块）；`/rtime off` 后全灭但灯还在；
-   `/rtime on` 恢复；`/rtime remove` 后清理队列收敛、灯全部清空（见验收报告）。
-2. [x] 单测：`SevenSegmentDisplayTest`、`RedstoneDeviceTest`（灯牌校验）、`YamlDeviceRepositoryTest`（v8 往返 + v7 迁移）、
-   `DeviceAdministrationServiceTest`（灯牌冲突/区域/place 拒绝）、`RedstoneDeviceManagerBoardTest`（点亮/熄灭/保留旧灯/
-   不覆盖玩家方块/未加载区块/区块加载补写/diff 不重复写/无 physics=true 写入）、命令测试（语法/补全/board 创建/place 拒绝）。
+1. [x] 可执行检查：真实 Paper 26.3-278 + Folia 26.3-31 上通过模拟玩家调用 `/rtime board` 建灯牌并逐秒匹配
+   （Paper/Folia 探针均 `mismatches=0`；Folia 跨 2 区块）；最终形态为 3×7 点阵 + 闪烁冒号 + 黑色混凝土背板外扩 1 格黑色边框
+   （`second` 130 段 / `minute` 86 段），`off` 变黑保留格子/背板、`on` 恢复、`remove` 清理队列收敛且清空点阵/冒号/背板（见验收报告）。
+2. [x] 单测：`SevenSegmentDisplayTest`（字形/像素/inferBoard/背板边框）、`RedstoneDeviceTest`、`YamlDeviceRepositoryTest`（v8 往返 + v7 迁移 + 旧背板自动扩边）、
+   `DeviceAdministrationServiceTest`、`RedstoneDeviceManagerBoardTest`（点阵/冒号闪烁/背板/不覆盖/未加载区块/无 physics=true/模块关闭）、命令测试。
 3. [x] 真机/冒烟：一次性 Paper + Folia 实例实测，证据见
    [验收报告](../../docs/operations/seven-segment-board-acceptance-2026-12-27.md)（含 physics=false 回归发现）。
 4. [x] 文档：`docs/usage.md`、`docs/development/redstone-devices.md`、`docs/architecture/overview.md`、
@@ -81,9 +78,9 @@
 | 项 | 结果 | 时间 |
 |---|---|---|
 | `./scripts/verify.sh` | 全绿（321 tests；Gradle clean check spotlessCheck build + release 脚本自检 + distribution-check） | 2026-12-28 |
-| PR CI（job 列表） |  |  |
-| 真机/冒烟 | Paper 26.3-278 + Folia 26.3-31：`/rtime board` 创建 102 灯、探针 `mismatches=0`（Folia 跨 2 chunk）、off/on/remove+cleanup 通过；发现并修 `physics=false`；2026-12-28 v2/v3 Paper 26.3-277 复验（黑色混凝土、按钮→背板、默认 second+闪烁冒号）；v4（3×7 点阵字形修复 0/1/4/7 断开，背板改黑色混凝土）Paper 26.3-277 方块探针：点阵格/暗格/背板、off/on、remove 清理全部通过，无 ERROR | 2026-12-28 |
-| 合并提交 |  |  |
+| PR CI（job 列表） | 10/10 全绿：validate、verify、smoke (paper/folia)、cleanup-smoke (paper/folia)、update-smoke (paper/folia)、placeholderapi-smoke (paper/folia) | 2026-12-28 |
+| 真机/冒烟 | Paper 26.3-278 + Folia 26.3-31 初始验收；Paper 26.3-277 逐轮复验：黑色混凝土/背板、默认 second+闪烁冒号、3×7 点阵修复 0/1/4/7/8、背板改黑色混凝土、四周外扩 1 格黑色边框（171/261 块）自动升级旧像素板；off/on/remove 清理全通过，无 ERROR；报告见 [acceptance](../../docs/operations/seven-segment-board-acceptance-2026-12-27.md)；维护者手动验收通过 | 2026-12-28 |
+| 合并提交 | PR [#106](https://github.com/OrzMC/RealTime/pull/106)（squash） | 2026-12-28 |
 
 ## 后续
 

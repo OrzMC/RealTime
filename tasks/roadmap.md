@@ -30,7 +30,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR24 | Live feedback: display blocks follow the layout no more, the anchor is the air block you aim into, `place` disables first, `~` completion, drop the `command.yml` switch | Complete — [#93](https://github.com/OrzMC/RealTime/pull/93) (`41e65f2`), [contract](completed/PR24-live-feedback.md) | PR23 |
 | PR25 | `/rtime help <verb>`, permission-filtered help page, clickable next-step lines (`suggest_command`), clock-name validation | Complete — [#94](https://github.com/OrzMC/RealTime/pull/94) (`95596c6`), [contract](completed/PR25-help-and-clickable.md) | PR24 |
 | PR26 | Portable dev scripts: CRLF gate, jq-free JSON, SHA-256 and in-place edit fallbacks for Windows/macOS/Linux | Complete — [#95](https://github.com/OrzMC/RealTime/pull/95) (`bec8d37`), [contract](completed/PR26-script-portability.md) | — |
-| PR27 | Direct-driven seven-segment redstone-lamp board (`/rtime board`) | In progress — [contract](PR27-seven-segment-board.md) | PR16 |
+| PR27 | Direct-driven seven-segment redstone-lamp board (`/rtime board`) | Complete — [#106](https://github.com/OrzMC/RealTime/pull/106), [contract](completed/PR27-seven-segment-board.md) | PR16 |
 
 ## Milestones
 
