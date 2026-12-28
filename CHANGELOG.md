@@ -26,6 +26,7 @@ All notable changes to RealTime are documented here. Release automation requires
   `platform-audit.sh` 改为逐字比对两平台摘要/正文、检查项目状态与最新版本/资产哈希（Modrinth rejected/draft/processing 会明确失败）；
   `release.yml` 在发布后统一同步并强制审计（不再 `continue-on-error` 吞掉失败）；`distribution-check.sh` 增加离线检查：平台长描述必须覆盖 `CommandSyntax` 全部 `/rtime` 动词。
 - 平台文案同步 0.12.0 现状：补入 `/rtime board` 与 Folia 说明，统一为一份英文描述。
+- 修正平台审计对 Modrinth 审核状态的判定：正常审核中（`status=processing` 且 `requested_status=approved`）允许发布，不因隐藏的版本列表 404 阻塞；版本/文件大小校验推迟到 `approved` 后复核。
 
 ## [0.12.0]
 

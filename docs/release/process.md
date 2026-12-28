@@ -77,7 +77,8 @@ MODRINTH_TOKEN="$(cat ~/modrinth.token)" scripts/platform-audit.sh --version 0.1
 ```
 
 `release.yml` runs this audit automatically after `scripts/platform-sync.sh`; a mismatch in the canonical summary/body,
-project status (e.g. Modrinth rejected/draft/processing), or latest version (Hangar/Modrinth version/hash/channel/loaders)
+project status (Modrinth rejected/withheld/draft; normal review `processing` with `requested_status=approved` is accepted and
+defers the hidden version-list check until approval), or latest version (Hangar, plus Modrinth once approved: version/hash/channel/loaders)
 fails the release job. Hangar needs no credentials; the Modrinth half needs a token with `READ_PROJECT`.
 `docs/operations/platform-listings.md` is the single source of truth — update the two marked blocks and run the sync/audit scripts.
 

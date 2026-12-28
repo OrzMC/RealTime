@@ -34,6 +34,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR28 | Unified platform listing copy (single source), sync and blocking audit gate | Complete — [#109](https://github.com/OrzMC/RealTime/pull/109) (`effaaec`), [contract](completed/PR28-unified-platform-listings.md) | PR27, PR7 |
 | PR29 | Project icon refresh (SVG and PNG) | Complete — [#111](https://github.com/OrzMC/RealTime/pull/111) (`c9d8825`), [contract](completed/PR29-icon-refresh.md) | — |
 | PR30 | Top-level `/rtime` tab completion lists fixed verbs only | Complete — [#112](https://github.com/OrzMC/RealTime/pull/112) (`7be3e3a`), [contract](completed/PR30-top-level-completion-verbs.md) | — |
+| PR31 | Allow Modrinth under-review (processing) projects in the platform audit | In progress — [contract](PR31-modrinth-under-review-audit.md) | PR28 |
 
 ## Milestones
 

@@ -3,8 +3,11 @@
 # (docs/operations/platform-listings.md) and the expected latest release.
 #
 # Hangar metadata/pages are public (no credentials). Modrinth requires
-# MODRINTH_TOKEN with READ_PROJECT so a rejected/processing/draft project is
+# MODRINTH_TOKEN with READ_PROJECT so a rejected/withheld/draft project is
 # reported as a failure instead of being hidden behind an anonymous 404.
+# A project in "processing" with requested_status=approved is under normal
+# review: version uploads are allowed there, so it passes with an info that the
+# hidden version list check is deferred until approval.
 #
 # Usage: scripts/platform-audit.sh [--version X.Y.Z]
 set -euo pipefail
@@ -208,17 +211,19 @@ else
   if [[ "$code" != "200" ]]; then
     fail "cannot read Modrinth project $MODRINTH_ID (HTTP ${code:-none}); token needs READ_PROJECT and project access"
   else
-    if python3 - "$modrinth_file" "$TMP/summary.txt" "$TMP/body.md" "$EXPECTED_VERSION" "$EXPECTED_LICENSE" "$API_VERSION" <<'PY'
+    if python3 - "$modrinth_file" "$TMP/summary.txt" "$TMP/body.md" "$EXPECTED_VERSION" "$EXPECTED_LICENSE" "$API_VERSION" "$TMP/modrinth-under-review.txt" <<'PY'
 import json, pathlib, sys
 project = json.load(open(sys.argv[1]))
 summary_expected = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").strip()
 body_expected = pathlib.Path(sys.argv[3]).read_text(encoding="utf-8").rstrip("\n")
 version = sys.argv[4]
 expected_license, api_version = sys.argv[5:7]
+state_file = pathlib.Path(sys.argv[7])
 summary = project.get("description") or ""
 body = project.get("body") or ""
 status = project.get("status")
 requested = project.get("requested_status")
+under_review = status == "processing" and requested == "approved"
 bad = 0
 
 def check(ok, good, badmsg):
@@ -232,13 +237,16 @@ check(bool(project.get("slug")) and bool(project.get("id")),
       "project has no id/slug")
 if status == "approved":
     check(True, "project status: approved (public)", "")
+elif under_review:
+    check(True, "project status: processing (under review, requested approved)", "")
 else:
     hint = ""
     if status == "rejected":
         hint = " — rejected projects are hidden and versions are unreadable; fix/resubmit in the Modrinth dashboard"
-    elif status in ("processing", "draft"):
-        hint = " — project is not public yet; wait for Modrinth approval"
-    check(False, "", f"project status is {status} (expected approved){hint}")
+    elif status in ("processing", "draft", "withheld"):
+        hint = " — project is not approved (processing requires requested_status=approved)"
+    check(False, "", f"project status is {status} (expected approved or processing with requested_status=approved){hint}")
+state_file.write_text("1" if under_review else "0", encoding="utf-8")
 check(summary == summary_expected, "summary matches the canonical source",
       f"summary differs from canonical source: {len(summary)} vs {len(summary_expected)} chars")
 check(body.rstrip("\n") == body_expected, "body matches the canonical source verbatim",
@@ -258,10 +266,18 @@ PY
     then :; else problems=$((problems + 1)); fi
 
     versions_file="$TMP/modrinth-versions.json"
+    under_review=0
+    if [[ -f "$TMP/modrinth-under-review.txt" ]]; then
+      under_review="$(cat "$TMP/modrinth-under-review.txt")"
+    fi
     code="$(curl -s -o "$versions_file" -w '%{http_code}' --max-time 25 -A "$UA" \
       -H "Authorization: $MODRINTH_TOKEN" "https://api.modrinth.com/v2/project/$MODRINTH_ID/version" || true)"
     if [[ "$code" != "200" ]]; then
-      fail "cannot read Modrinth versions (HTTP ${code:-none}); a rejected/processing project hides versions"
+      if [[ "$under_review" == "1" ]]; then
+        info "Modrinth versions hidden while under review (HTTP ${code:-none}); version/hash check deferred until approved"
+      else
+        fail "cannot read Modrinth versions (HTTP ${code:-none}); project is approved but versions are unreadable"
+      fi
     else
       if python3 - "$versions_file" "$EXPECTED_VERSION" "${EXPECTED_SIZE:-}" <<'PY'
 import json, sys
