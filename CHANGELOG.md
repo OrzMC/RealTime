@@ -4,6 +4,10 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 文档
+
+- **效果预览**：README、`docs/usage.md` 与 Hangar/Modrinth 平台长描述顶部加入七段灯牌、讲台信号钟截图及 11.5 秒演示视频链接；媒体托管在 GitHub Release `media-v1`（2 张 WebP 约 310 KB + MP4 1.1 MB），不提交二进制到 git；维护方式见 `docs/operations/media.md`。
+
 ## [0.13.0]
 
 ### 升级须知

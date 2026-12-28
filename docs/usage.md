@@ -5,6 +5,18 @@
 
 > 版本口径：本文对应 `0.13.0`（`main` 在 `0.14.0-SNAPSHOT`）。命令、权限与行为都在 CI 与真机验收中覆盖过。
 
+## 效果预览
+
+![直驱七段红石灯牌，显示 16:03:58](https://github.com/OrzMC/RealTime/releases/download/media-v1/realtime-board.webp)
+
+*`/rtime board` 直驱七段灯牌：`HH:MM:SS`，冒号每 0.5 秒闪烁；亮格为红石灯，暗格与背板/边框为黑色混凝土。*
+
+![六个讲台组成的比较器信号钟](https://github.com/OrzMC/RealTime/releases/download/media-v1/redstone-sign.webp)
+
+*`/rtime create` 讲台信号钟：每个数字一个讲台，比较器读到 `数字 + 1`。*
+
+▶ **[观看 11 秒演示视频（MP4）](https://github.com/OrzMC/RealTime/releases/download/media-v1/realtime-demo.mp4)** — 灯牌在 Minecraft 26.3 中实时走秒。
+
 ## 1. 这个插件能做什么
 
 - **真实世界时间**：可查询、可占位符化，时区显式配置（默认 `Asia/Shanghai`），跟随配置的 `ZoneId` 而不是服务器机器时区。

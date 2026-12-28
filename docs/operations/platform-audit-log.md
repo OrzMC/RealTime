@@ -11,6 +11,7 @@
 - Modrinth：版本 `0.13.0` 上传步骤成功（项目 `status=processing`、`requested_status=approved` 正常审核中；版本列表接口暂 404，版本对象/文件大小待 `approved` 后复核）；项目简介/正文同步逐字一致。
 - **审计口径修正（PR #114 / `295ecc9`）**：`platform-audit.sh` 允许 `processing` + `requested_status=approved`，审核中 versions 404 以 info 跳过；`rejected` / `withheld` / `draft` 仍失败。本地 `platform-audit.sh --version 0.13.0` 实时输出 `platform audit passed`。
 - 本周期含：顶层 Tab 补全修复（PR #112）、项目图标更新（PR #111）、平台文案单一事实源 + 强制审计（PR #109、PR #114）。
+- 2026-12-28 媒体预览：平台正文与 README/usage 加入两张 WebP 截图与 11.5 秒 MP4 链接（托管在 GitHub Release `media-v1`，不进入 git）；`platform-sync.sh` 推送后 `platform-audit.sh --version 0.13.0` 逐字核对通过。
 
 ## 2026-12-28 — v0.12.0
 
