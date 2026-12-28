@@ -12,7 +12,7 @@
 > The plugin provides timezone-aware time and Paper/Folia scheduler-safe lectern clocks: **one lectern per digit**, so a
 > comparator reads the digit as an analog level (`digit + 1`) and `HHmmss` needs only six slots. Build one with
 > `/rtime create <name>`, position single slots with `/rtime place` (the lectern appears immediately), and manage it with
-> a flat five-command surface. Versioned persistence (schema v7), diagnostics, crash-safe deferred cleanup and
+> a flat command surface. Versioned persistence (schema v8), diagnostics, crash-safe deferred cleanup and
 > cleanup-queue operator controls included.
 
 ## Goals
@@ -83,6 +83,13 @@ See [isolated Agent worktrees](docs/development/agent-worktrees.md) for the mult
   display and leave every slot unpositioned, so `/rtime place <name> <slot>` can drop each lectern exactly where the
   machine has room — **the lectern appears immediately**, facing you. Authoring is bounded by
   `limits.allowed-areas` / `max-devices` / `edit-cooldown-seconds` and split permissions.
+- **Direct-driven seven-segment board**: `/rtime board` (name/options all optional; auto-named `board-N`, default
+  `second` = `HH:MM:SS`, add `minute` for the smaller `HH:MM` clock) builds connected 3×7 pixel glyphs (21 cells per
+  digit) in front of the player and drives each cell directly from the wall clock: lit = redstone lamp, dark = black
+  concrete for strong daylight contrast, blinking `:` separators every 0.5 s, and a matching black-concrete backing panel
+  behind the cells (padded one block on every side as a black border) so the back is flat and unmistakable. No decoder to build and no comparator wiring needed; it shows
+  the same time digits as the signal clocks (no date yet), shares `on`/`off`/`remove` and the cleanup queue, and is safe
+  across Folia regions because cells are independent blocks.
 - **Durable lifecycle**: turning a clock off keeps its lecterns and drops the book (comparator reads 0); `remove`
   queues a crash-safe cleanup job, and a `NEEDS_ATTENTION` entry means "that block is not ours" — never overwritten,
   retry it or dismiss the job.
@@ -107,6 +114,7 @@ Implementation notes (store schema, page/level maths, scheduler safety): [redsto
 - [Development workflow](docs/development/workflow.md) (branch names, gates, PR shape, definition of done)
 - [Release process](docs/release/process.md)
 - [Hangar and Modrinth publishing](docs/release/distribution.md)
+- [Seven-segment board acceptance](docs/operations/seven-segment-board-acceptance-2026-12-27.md) (current)
 - [0.8.0 updater acceptance](docs/operations/acceptance-report-0.8.0.md) (current)
 - [0.6.0 real-server acceptance](docs/operations/acceptance-report-0.6.0.md) (current)
 - [Hangar / Modrinth listing source of truth](docs/operations/platform-listings.md)

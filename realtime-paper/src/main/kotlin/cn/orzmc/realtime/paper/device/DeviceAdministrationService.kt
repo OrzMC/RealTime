@@ -1,7 +1,11 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.DisplayColon
+import cn.orzmc.realtime.core.device.DisplayLamp
+import cn.orzmc.realtime.core.device.DisplayPixel
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
 import cn.orzmc.realtime.paper.command.RuntimeState
@@ -38,6 +42,10 @@ data class DeviceCreateRequest(
     val demoBlocks: List<DemoBlock> = emptyList(),
     /** Start the device enabled; `create` does, `create ... manual` does not. */
     val enabled: Boolean = false,
+    val kind: DeviceKind = DeviceKind.LECTERN,
+    val lamps: List<DisplayLamp> = emptyList(),
+    val colons: List<DisplayColon> = emptyList(),
+    val pixels: List<DisplayPixel> = emptyList(),
 )
 
 /** Thrown when a clock is created with a name another clock already uses. */
@@ -75,6 +83,11 @@ class DeviceOutputIndexException(
     val bitIndex: Int,
     val maxIndex: Int,
 ) : IllegalArgumentException("Bit index $bitIndex is outside 0..$maxIndex")
+
+/** Thrown when a slot operation targets a seven-segment board, which has no slots. */
+class DeviceHasNoSlotsException(
+    id: UUID,
+) : IllegalStateException("Device has no lectern slots: $id")
 
 /**
  * Serializes persisted device mutations with runtime configuration reloads.
@@ -116,6 +129,10 @@ class DeviceAdministrationService(
                     outputs = currentDevice.outputs,
                     resolution = currentDevice.resolution,
                     demoBlocks = currentDevice.demoBlocks,
+                    kind = currentDevice.kind,
+                    lamps = currentDevice.lamps,
+                    colons = currentDevice.colons,
+                    pixels = currentDevice.pixels,
                 )
             val updatedDevices =
                 currentState.devices.map { device ->
@@ -145,10 +162,39 @@ class DeviceAdministrationService(
             request.demoBlocks.forEach { block ->
                 requireAllowed(currentState, request.worldName, DeviceOutput(0, block.x, block.y, block.z))
             }
+            request.lamps.forEach { lamp ->
+                requireAllowed(currentState, request.worldName, DeviceOutput(0, lamp.x, lamp.y, lamp.z))
+            }
+            request.colons.forEach { colon ->
+                requireAllowed(currentState, request.worldName, DeviceOutput(0, colon.x, colon.y, colon.z))
+            }
+            request.pixels.forEach { pixel ->
+                requireAllowed(currentState, request.worldName, DeviceOutput(0, pixel.x, pixel.y, pixel.z))
+            }
             val taken = occupiedPositions(currentState)
             request.outputs.filterNot(DeviceOutput::unplaced).forEach { output ->
                 if (Position(request.worldName, output.x, output.y, output.z) in taken) {
                     throw DeviceOutputConflictException(output.x, output.y, output.z)
+                }
+            }
+            request.demoBlocks.forEach { block ->
+                if (Position(request.worldName, block.x, block.y, block.z) in taken) {
+                    throw DeviceOutputConflictException(block.x, block.y, block.z)
+                }
+            }
+            request.lamps.forEach { lamp ->
+                if (Position(request.worldName, lamp.x, lamp.y, lamp.z) in taken) {
+                    throw DeviceOutputConflictException(lamp.x, lamp.y, lamp.z)
+                }
+            }
+            request.colons.forEach { colon ->
+                if (Position(request.worldName, colon.x, colon.y, colon.z) in taken) {
+                    throw DeviceOutputConflictException(colon.x, colon.y, colon.z)
+                }
+            }
+            request.pixels.forEach { pixel ->
+                if (Position(request.worldName, pixel.x, pixel.y, pixel.z) in taken) {
+                    throw DeviceOutputConflictException(pixel.x, pixel.y, pixel.z)
                 }
             }
 
@@ -161,6 +207,10 @@ class DeviceAdministrationService(
                     outputs = request.outputs,
                     resolution = request.resolution,
                     demoBlocks = request.demoBlocks,
+                    kind = request.kind,
+                    lamps = request.lamps,
+                    colons = request.colons,
+                    pixels = request.pixels,
                 )
             val updatedDevices = currentState.devices + device
 
@@ -185,6 +235,7 @@ class DeviceAdministrationService(
             // A live device would keep writing the old slot (a redstone block or a
             // lectern) after it left the device, so slots move while the device is
             // off. Disabling already empties every slot.
+            if (currentDevice.isSevenSegmentBoard) throw DeviceHasNoSlotsException(id)
             if (currentDevice.enabled) throw DeviceMustBeDisabledException(id)
             val maxIndex = currentDevice.outputCount - 1
             if (bitIndex !in 0..maxIndex) throw DeviceOutputIndexException(bitIndex, maxIndex)
@@ -207,6 +258,10 @@ class DeviceAdministrationService(
                     // A hand-placed layout no longer matches the teaching display, so it
                     // is dropped instead of being rebuilt at the old coordinates.
                     demoBlocks = emptyList(),
+                    kind = currentDevice.kind,
+                    lamps = currentDevice.lamps,
+                    colons = currentDevice.colons,
+                    pixels = currentDevice.pixels,
                 )
             val updatedDevices =
                 currentState.devices.map { device ->
@@ -256,6 +311,30 @@ class DeviceAdministrationService(
                         Position(device.worldName, block.x, block.y, block.z)
                     }
                 }
+        val lamps =
+            state.devices
+                .asSequence()
+                .flatMap { device ->
+                    device.lamps.asSequence().map { lamp ->
+                        Position(device.worldName, lamp.x, lamp.y, lamp.z)
+                    }
+                }
+        val colons =
+            state.devices
+                .asSequence()
+                .flatMap { device ->
+                    device.colons.asSequence().map { colon ->
+                        Position(device.worldName, colon.x, colon.y, colon.z)
+                    }
+                }
+        val pixels =
+            state.devices
+                .asSequence()
+                .flatMap { device ->
+                    device.pixels.asSequence().map { pixel ->
+                        Position(device.worldName, pixel.x, pixel.y, pixel.z)
+                    }
+                }
         val reserved =
             state.cleanupJobs
                 .asSequence()
@@ -270,7 +349,7 @@ class DeviceAdministrationService(
                         }
                     slots + display
                 }
-        return (active + demo + reserved).toSet()
+        return (active + demo + lamps + colons + pixels + reserved).toSet()
     }
 
     private data class Position(

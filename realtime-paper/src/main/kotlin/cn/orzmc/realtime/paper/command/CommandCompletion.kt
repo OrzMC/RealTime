@@ -45,6 +45,7 @@ object CommandCompletion {
                     if (hasPermission(RealTimeCommandHandler.VIEW_PERMISSION)) addAll(deviceNames())
                     if (hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) {
                         add(CommandSyntax.CREATE)
+                        add(CommandSyntax.BOARD)
                         add(CommandSyntax.PLACE)
                     }
                     if (hasPermission(RealTimeCommandHandler.TOGGLE_PERMISSION)) {
@@ -67,6 +68,12 @@ object CommandCompletion {
             CommandSyntax.CREATE ->
                 if (hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) {
                     createCandidates(typed.drop(1), raw) { matching(it) }
+                } else {
+                    emptyList()
+                }
+            CommandSyntax.BOARD ->
+                if (hasPermission(RealTimeCommandHandler.EDIT_PERMISSION)) {
+                    boardCandidates(typed.drop(1), raw) { matching(it) }
                 } else {
                     emptyList()
                 }
@@ -140,6 +147,32 @@ object CommandCompletion {
                 if (!reused) addAll(OutputResolution.entries.map { it.configValue })
                 if (MANUAL !in used) add(MANUAL)
                 if (NO_DISPLAY !in used) add(NO_DISPLAY)
+                if (AT !in used) add(AT)
+                if (FACING !in used) add(FACING)
+            }
+        return matching(candidates)
+    }
+
+    private fun boardCandidates(
+        rest: List<String>,
+        raw: String,
+        matching: (List<String>) -> List<String>,
+    ): List<String> {
+        val optionKeywords = setOf("minute", "second", "at", "facing")
+        if (rest.isEmpty()) return matching(optionKeywords.toList())
+        val hasName =
+            rest.first().lowercase(Locale.ROOT) !in optionKeywords &&
+                rest.first().lowercase(Locale.ROOT) !in setOf("manual", "nodisplay")
+        val options = (if (hasName) rest.drop(1) else rest).map { it.lowercase(Locale.ROOT) }
+        val atIndex = options.indexOfLast { it == AT }
+        if (atIndex >= 0 && options.size - atIndex - 1 < 3) return matching(listOf(RELATIVE))
+        if (options.lastOrNull() == FACING) return matching(FACINGS)
+
+        val used = options.toSet()
+        val reused = used.any { it == OutputResolution.MINUTE.configValue || it == OutputResolution.SECOND.configValue }
+        val candidates =
+            buildList {
+                if (!reused) addAll(OutputResolution.entries.map { it.configValue })
                 if (AT !in used) add(AT)
                 if (FACING !in used) add(FACING)
             }

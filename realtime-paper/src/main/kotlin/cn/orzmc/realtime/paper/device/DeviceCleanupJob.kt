@@ -1,6 +1,7 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
@@ -51,17 +52,27 @@ data class DeviceCleanupJob(
     val resolution: OutputResolution = OutputResolution.SECOND,
     /** Display blocks of a created device; empty for a plain device. */
     val display: List<DeviceCleanupDemo> = emptyList(),
+    /** Kind of the retired device; a seven-segment board has no lectern outputs. */
+    val kind: DeviceKind = DeviceKind.LECTERN,
 ) {
     init {
         require(deviceName.isNotBlank()) { "deviceName must not be blank" }
         require(worldName.isNotBlank()) { "worldName must not be blank" }
-        val outputCount = resolution.digitCount
-        require(outputs.size == outputCount) {
-            "cleanup job for a ${resolution.configValue}-resolution device must contain exactly $outputCount outputs " +
-                "(${resolution.label})"
-        }
-        require(outputs.map { it.output.bitIndex }.toSet() == (0 until outputCount).toSet()) {
-            "cleanup outputs must contain each slot index from 0 through ${outputCount - 1} exactly once"
+        when (kind) {
+            DeviceKind.LECTERN -> {
+                val outputCount = resolution.digitCount
+                require(outputs.size == outputCount) {
+                    "cleanup job for a ${resolution.configValue}-resolution device must contain exactly $outputCount outputs " +
+                        "(${resolution.label})"
+                }
+                require(outputs.map { it.output.bitIndex }.toSet() == (0 until outputCount).toSet()) {
+                    "cleanup outputs must contain each slot index from 0 through ${outputCount - 1} exactly once"
+                }
+            }
+            DeviceKind.SEVEN_SEGMENT -> {
+                require(outputs.isEmpty()) { "cleanup job for a seven-segment board must not contain lectern outputs" }
+                require(display.isNotEmpty()) { "cleanup job for a seven-segment board must contain its lamps" }
+            }
         }
         require(outputs.map { it.output }.distinct().size == outputs.size) {
             "cleanup output coordinates must be unique"
@@ -88,7 +99,18 @@ data class DeviceCleanupJob(
                 worldId = worldId,
                 outputs = device.outputs.map { output -> DeviceCleanupOutput(output) },
                 resolution = device.resolution,
-                display = device.demoBlocks.map { block -> DeviceCleanupDemo(block) },
+                display =
+                    device.demoBlocks.map { block -> DeviceCleanupDemo(block) } +
+                        device.lamps.map { lamp ->
+                            DeviceCleanupDemo(DemoBlock(lamp.x, lamp.y, lamp.z, "minecraft:redstone_lamp"))
+                        } +
+                        device.colons.map { colon ->
+                            DeviceCleanupDemo(DemoBlock(colon.x, colon.y, colon.z, "minecraft:redstone_lamp"))
+                        } +
+                        device.pixels.map { pixel ->
+                            DeviceCleanupDemo(DemoBlock(pixel.x, pixel.y, pixel.z, "minecraft:redstone_lamp"))
+                        },
+                kind = device.kind,
             )
     }
 }

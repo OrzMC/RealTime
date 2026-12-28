@@ -149,6 +149,117 @@ class RedstoneDeviceTest {
         }
     }
 
+    @Test
+    fun `board kind has no lectern outputs and validates its lamp grid`() {
+        val lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
+        val board =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+
+        assertEquals(DeviceKind.SEVEN_SEGMENT, board.kind)
+        assertTrue(board.isSevenSegmentBoard)
+        assertTrue(board.hasLamps)
+        assertEquals(0, board.outputCount)
+        assertEquals(lamps, board.lamps)
+
+        val withBacking =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall-backing",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                demoBlocks = SevenSegmentDisplay.backing(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0),
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        assertEquals(19 * 9, withBacking.demoBlocks.size)
+        assertThrows(IllegalArgumentException::class.java) {
+            RedstoneDevice(
+                UUID.randomUUID(),
+                "overlap",
+                "world",
+                true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                demoBlocks = listOf(DemoBlock(0, 70, 0, "minecraft:deepslate_tiles")),
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        }
+        val withColons =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall-colons",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+                colons = SevenSegmentDisplay.colons(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0),
+            )
+        assertEquals(68 + 2, withColons.segmentCount)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            RedstoneDevice(
+                UUID.randomUUID(),
+                "bad",
+                "world",
+                true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = emptyList(),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RedstoneDevice(
+                UUID.randomUUID(),
+                "bad",
+                "world",
+                true,
+                outputs = outputs(OutputResolution.MINUTE),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RedstoneDevice(
+                UUID.randomUUID(),
+                "bad",
+                "world",
+                true,
+                outputs = emptyList(),
+                resolution = OutputResolution.SECOND,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        }
+        // A lectern device must never carry display lamps.
+        assertThrows(IllegalArgumentException::class.java) {
+            RedstoneDevice(
+                UUID.randomUUID(),
+                "clock",
+                "world",
+                true,
+                outputs = outputs(OutputResolution.MINUTE),
+                resolution = OutputResolution.MINUTE,
+                lamps = lamps,
+            )
+        }
+    }
+
     private fun outputs(resolution: OutputResolution) =
         (0 until resolution.digitCount).map { index ->
             DeviceOutput(bitIndex = index, x = index * 2, y = 64, z = 0)

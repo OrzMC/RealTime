@@ -1,9 +1,12 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.core.device.SevenSegmentDisplay
 import cn.orzmc.realtime.core.time.ClockRealTimeService
 import cn.orzmc.realtime.paper.command.RuntimeState
 import cn.orzmc.realtime.paper.config.RealTimeConfiguration
@@ -531,6 +534,133 @@ class DeviceAdministrationServiceTest {
             },
         resolution = resolution,
     )
+
+    @Test
+    fun createsAPersistedSevenSegmentBoardWithItsLamps() {
+        var active = state(emptyList())
+        val service =
+            DeviceAdministrationService(
+                stateLock = Any(),
+                stateProvider = { active },
+                persistDevices = { active = active.copy(devices = it) },
+                replaceState = { active = it },
+                requestRefresh = {},
+            )
+        val lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.X_PLUS, 0, 64, 0)
+
+        val created =
+            service.create(
+                DeviceCreateRequest(
+                    name = "wall",
+                    worldName = "world",
+                    resolution = OutputResolution.MINUTE,
+                    outputs = emptyList(),
+                    enabled = true,
+                    kind = DeviceKind.SEVEN_SEGMENT,
+                    lamps = lamps,
+                ),
+            )
+
+        assertEquals(DeviceKind.SEVEN_SEGMENT, created.kind)
+        assertEquals(lamps, created.lamps)
+        assertTrue(created.isSevenSegmentBoard)
+        assertEquals(listOf(created), active.devices)
+    }
+
+    @Test
+    fun boardLampsCountAsOccupiedAndAreaRestrictedPositions() {
+        val lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.X_PLUS, 0, 64, 0)
+        var active = state(emptyList(), limits = RedstoneLimits(allowedAreas = listOf(AllowedArea("world", 0, 5, 0, 5))))
+        val service =
+            DeviceAdministrationService(
+                stateLock = Any(),
+                stateProvider = { active },
+                persistDevices = { active = active.copy(devices = it) },
+                replaceState = { active = it },
+                requestRefresh = {},
+            )
+
+        assertThrows(DeviceAreaNotAllowedException::class.java) {
+            service.create(
+                DeviceCreateRequest(
+                    name = "wall",
+                    worldName = "world",
+                    resolution = OutputResolution.MINUTE,
+                    outputs = emptyList(),
+                    kind = DeviceKind.SEVEN_SEGMENT,
+                    lamps = lamps,
+                ),
+            )
+        }
+
+        var active2 = state(emptyList())
+        val service2 =
+            DeviceAdministrationService(
+                stateLock = Any(),
+                stateProvider = { active2 },
+                persistDevices = { active2 = active2.copy(devices = it) },
+                replaceState = { active2 = it },
+                requestRefresh = {},
+            )
+        service2.create(
+            DeviceCreateRequest(
+                name = "wall",
+                worldName = "world",
+                resolution = OutputResolution.MINUTE,
+                outputs = emptyList(),
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            ),
+        )
+        assertThrows(DeviceOutputConflictException::class.java) {
+            service2.create(
+                DeviceCreateRequest(
+                    name = "overlap",
+                    worldName = "world",
+                    resolution = OutputResolution.MINUTE,
+                    outputs = emptyList(),
+                    kind = DeviceKind.SEVEN_SEGMENT,
+                    lamps = lamps,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun boardHasNoSlotsToPlaceAndTogglingKeepsItsLamps() {
+        val lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.X_PLUS, 0, 64, 0)
+        val board =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        var active = state(listOf(board))
+        val service =
+            DeviceAdministrationService(
+                stateLock = Any(),
+                stateProvider = { active },
+                persistDevices = { active = active.copy(devices = it) },
+                replaceState = { active = it },
+                requestRefresh = {},
+            )
+
+        assertThrows(DeviceHasNoSlotsException::class.java) {
+            service.setOutput(board.id, 0, 1, 64, 1)
+        }
+        val disabled = service.setEnabled(board.id, false)
+        assertFalse(disabled.enabled)
+        assertEquals(lamps, disabled.lamps)
+        assertEquals(DeviceKind.SEVEN_SEGMENT, disabled.kind)
+        val enabled = service.setEnabled(board.id, true)
+        assertTrue(enabled.enabled)
+        assertEquals(lamps, enabled.lamps)
+    }
 
     @Test
     fun keepsSecondResolutionWhenTogglingEnabledState() {

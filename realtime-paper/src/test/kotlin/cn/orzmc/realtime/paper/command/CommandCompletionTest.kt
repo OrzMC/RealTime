@@ -20,10 +20,11 @@ class CommandCompletionTest {
     @Test
     fun `the first token is verbs plus clock names the sender may read`() {
         assertEquals(
-            listOf("lobby", "wall", "create", "place", "on", "off", "remove", "status", "cleanup", "update", "reload", "help"),
+            listOf("lobby", "wall", "create", "board", "place", "on", "off", "remove", "status", "cleanup", "update", "reload", "help"),
             complete(""),
         )
         assertEquals(listOf("create", "cleanup"), complete("c"))
+        assertEquals(listOf("board"), complete("b"))
         assertEquals(listOf("lobby"), complete("lo"))
         assertEquals(listOf("status"), complete("stat"))
     }
@@ -55,6 +56,25 @@ class CommandCompletionTest {
             listOf("minute", "second", "nodisplay", "at", "facing"),
             complete("create", "lobby", "manual", ""),
         )
+    }
+
+    @Test
+    fun `board completes only its own options`() {
+        assertEquals(
+            listOf("minute", "second", "at", "facing"),
+            complete("board", ""),
+        )
+        assertEquals(
+            listOf("minute", "second", "at", "facing"),
+            complete("board", "lobby", ""),
+        )
+        assertEquals(listOf("north", "south", "east", "west"), complete("board", "lobby", "facing", ""))
+        assertEquals(
+            listOf("minute", "second", "at"),
+            complete("board", "lobby", "facing", "north", ""),
+        )
+        // Without a name the first option still completes.
+        assertEquals(listOf("second"), complete("board", "sec"))
     }
 
     @Test
@@ -107,6 +127,7 @@ class CommandCompletionTest {
         assertEquals(emptyList<String>(), complete("remove", "", permissions = VIEW_ONLY))
         assertEquals(emptyList<String>(), complete("place", "lobby", "", permissions = VIEW_ONLY))
         assertEquals(emptyList<String>(), complete("create", "lobby", "", permissions = VIEW_ONLY))
+        assertEquals(emptyList<String>(), complete("board", "lobby", "", permissions = VIEW_ONLY))
     }
 
     @Test

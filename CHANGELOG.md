@@ -4,6 +4,33 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 新增
+
+- **直驱七段灯牌 `/rtime board`**：最简只需 `/rtime board`（自动起名 `board-1`、`board-2`…，默认 `second` 显示 `HH:MM:SS`，
+  按准星/朝向就位）；完整写法 `/rtime board [名字] [second|minute] [at x y z] [facing north|south|east|west]`，`minute` 可得到更小的
+  `HH:MM` 钟。每个数字是完整 **3×7 点阵字形**（笔画连贯：0 边框连续、1/4/7 右列通高）并在时/分/秒之间加入**每 0.5 秒闪烁的 `:` 冒号**：
+  **亮格/亮冒号 = 点亮的红石灯，暗格/暗冒号 = 黑色混凝土**（白天对比度更高）；显示层后面有一整层同色**黑色混凝土背板**并在上下左右各外扩 1 格形成黑色边框（padding），
+  正反面一眼可辨（贴已有墙时保留墙方块）。`second` 130 段（27×7，126 点阵格 + 4 冒号点），`minute` 86 段（17×7，84 + 2）；
+  锚点是左下角向右上展开；`off` 全部格子变黑（保留格子与背板），`on` 恢复，`remove` 进清理队列拆除全部格子、冒号和背板；
+  灯位计入区域/数量/位置冲突，碰到别人方块不覆盖并报非法方块。旧版段条灯牌仍可加载，重建后获得新字形。
+- 直接驱灯按区块 diff-only 写入（`applyPhysics=false`，避免红石灯邻居更新把灯熄灭），未加载区块跳过并在区块加载后补写；
+  Folia 上格子是独立方块，可跨 region；背板计为展示方块。
+- 状态输出新增 `灯牌：N 台 · 段位：K 个`；`/rtime help board` 与补全已支持（名字可省略，默认 `second`）。
+
+### 修复
+
+- 白天/强光下七段灯牌对比度低、正反面难区分：暗格改用黑色混凝土；显示层后增加同色黑色混凝土背板挡住背面；
+  显示改为 3×7 点阵字形修复 0/1/4/7 等数字断开、显小问题；修复 8 误标成实心块（现为边框+中横、上下内圈暗）；
+  新增闪烁冒号让显示符合常见 `HH:MM:SS` 钟表形式；灯牌/格子写入全部关闭物理更新，避免红石灯被邻接更新按“无红石信号”重算熄灭。
+
+### 升级须知
+
+- `data/devices.yml` 从 **schema v7 自动迁移到 v8**（启动时写回，保留 `backups/devices.yml.bak`）：旧讲台钟自动补
+  `kind: lectern` / `lamps: []`，无需手动操作；旧版本无法读取 v8 文件，降级前请先还原备份。
+- 新增命令关键字 `board` 成为保留字：如果你已有名为 `board` 的钟/设备，请在 `devices.yml` 中改名后再升级，
+  否则 `/rtime board` 会当成创建灯牌命令而无法直接显示该设备。
+- 无新增配置项（灯牌沿用 `limits.max-devices` / `allowed-areas` / `edit-cooldown-seconds` 与现有权限节点）。
+
 ## [0.11.0]
 
 ### 升级须知

@@ -55,6 +55,7 @@ class CommandHelpSurfaceTest {
                 "command.help.time",
                 "command.help.device",
                 "command.help.create",
+                "command.help.board",
                 "command.help.toggle",
                 "command.help.place",
                 "command.help.remove",

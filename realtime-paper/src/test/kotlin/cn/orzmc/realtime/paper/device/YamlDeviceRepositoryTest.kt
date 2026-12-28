@@ -1,9 +1,12 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
+import cn.orzmc.realtime.core.device.LayoutAxis
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
+import cn.orzmc.realtime.core.device.SevenSegmentDisplay
 import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -26,7 +29,7 @@ class YamlDeviceRepositoryTest {
         assertTrue(repository.loadStore().devices.isEmpty())
         val yaml = YamlConfiguration()
         yaml.load(temporaryDirectory.resolve("data/devices.yml").toFile())
-        assertEquals(7, yaml.getInt("schema-version"))
+        assertEquals(8, yaml.getInt("schema-version"))
         assertTrue(yaml.getList("cleanup-jobs").orEmpty().isEmpty())
     }
 
@@ -131,6 +134,133 @@ class YamlDeviceRepositoryTest {
         assertEquals(job, loaded)
         assertEquals(DeviceCleanupStatus.CLEARED, loaded.outputs[0].status)
         assertEquals("lectern holds a foreign book", loaded.outputs[1].detail)
+    }
+
+    @Test
+    fun `persists and reloads a seven-segment board with its pixels`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val board = board()
+
+        repository.save(DeviceStoreSnapshot(listOf(board)))
+
+        val loaded = repository.loadStore().devices.single()
+        assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
+        assertEquals(OutputResolution.MINUTE, loaded.resolution)
+        assertTrue(loaded.outputs.isEmpty())
+        assertTrue(loaded.lamps.isEmpty())
+        assertEquals(board.pixels, loaded.pixels)
+        assertEquals(84, loaded.pixels.size)
+        assertEquals(board.colons, loaded.colons)
+        assertEquals(board.demoBlocks, loaded.demoBlocks)
+        assertEquals("minecraft:black_concrete", loaded.demoBlocks.first().data)
+        assertEquals(84 + 2, loaded.segmentCount)
+    }
+
+    @Test
+    fun `loading a pixel board regenerates its backing panel with the one-block border`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val fresh = board()
+        val oldBacking =
+            fresh.demoBlocks.filter { block ->
+                block.y in 64..70 && block.z in 0..16
+            }
+        assertEquals(17 * 7, oldBacking.size)
+        val old =
+            fresh.let { device ->
+                RedstoneDevice(
+                    device.id,
+                    device.name,
+                    device.worldName,
+                    device.enabled,
+                    device.outputs,
+                    device.resolution,
+                    oldBacking,
+                    device.kind,
+                    device.lamps,
+                    device.colons,
+                    device.pixels,
+                )
+            }
+        repository.save(DeviceStoreSnapshot(listOf(old)))
+
+        val loaded = repository.loadStore().devices.single()
+        assertEquals(19 * 9, loaded.demoBlocks.size)
+        assertEquals((63..71).toSet(), loaded.demoBlocks.map { it.y }.toSet())
+        assertEquals((-1..17).toSet(), loaded.demoBlocks.map { it.z }.toSet())
+    }
+
+    @Test
+    fun `legacy segment-cell board still loads without losing its lamps`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val legacy =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "old-board",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.X_PLUS, 0, 64, 0),
+            )
+
+        repository.save(DeviceStoreSnapshot(listOf(legacy)))
+
+        val loaded = repository.loadStore().devices.single()
+        assertTrue(loaded.pixels.isEmpty())
+        assertEquals(legacy.lamps, loaded.lamps)
+        assertEquals(68, loaded.segmentCount)
+    }
+
+    @Test
+    fun `migrates schema 7 lectern devices to schema 8 without skipping them`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val device = device(name = "old")
+        repository.save(DeviceStoreSnapshot(listOf(device)))
+
+        val path = temporaryDirectory.resolve("data/devices.yml")
+        val yaml = YamlConfiguration()
+        yaml.load(path.toFile())
+        yaml.set("schema-version", 7)
+        val stored = yaml.getMapList("devices").toMutableList()
+        stored[0] =
+            LinkedHashMap(stored[0]).also {
+                it.remove("kind")
+                it.remove("lamps")
+            }
+        yaml.set("devices", stored)
+        yaml.save(path.toFile())
+
+        val loaded = repository.loadStore()
+
+        assertEquals(1, loaded.devices.size)
+        assertEquals(device.name, loaded.devices.single().name)
+        assertEquals(DeviceKind.LECTERN, loaded.devices.single().kind)
+        assertEquals(
+            4,
+            loaded.devices
+                .single()
+                .outputs.size,
+        )
+        val migrated = YamlConfiguration()
+        migrated.load(path.toFile())
+        assertEquals(8, migrated.getInt("schema-version"))
+    }
+
+    @Test
+    fun `persists and reloads a board cleanup job`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val job = DeviceCleanupJob.fromDevice(board(), UUID.randomUUID())
+
+        repository.save(DeviceStoreSnapshot(devices = emptyList(), cleanupJobs = listOf(job)))
+
+        val loaded = repository.loadStore().cleanupJobs.single()
+        assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
+        assertTrue(loaded.outputs.isEmpty())
+        assertEquals(19 * 9 + 84 + 2, loaded.display.size)
+        assertEquals(19 * 9, loaded.display.count { it.block.material == "minecraft:black_concrete" })
+        assertEquals(84 + 2, loaded.display.count { it.block.material == "minecraft:redstone_lamp" })
+        assertEquals(loaded, job)
     }
 
     @Test
@@ -249,8 +379,24 @@ class YamlDeviceRepositoryTest {
         assertEquals(1, repository.skippedLegacyEntries.size)
         val stored = YamlConfiguration()
         stored.load(dataDirectory.resolve("devices.yml").toFile())
-        assertEquals(7, stored.getInt("schema-version"))
+        assertEquals(8, stored.getInt("schema-version"))
     }
+
+    private fun board(
+        name: String = "board",
+        resolution: OutputResolution = OutputResolution.MINUTE,
+    ) = RedstoneDevice(
+        id = UUID.randomUUID(),
+        name = name,
+        worldName = "world",
+        enabled = true,
+        outputs = emptyList(),
+        resolution = resolution,
+        demoBlocks = SevenSegmentDisplay.backing(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
+        kind = DeviceKind.SEVEN_SEGMENT,
+        pixels = SevenSegmentDisplay.pixels(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
+        colons = SevenSegmentDisplay.colons(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
+    )
 
     private fun device(
         name: String = "clock",

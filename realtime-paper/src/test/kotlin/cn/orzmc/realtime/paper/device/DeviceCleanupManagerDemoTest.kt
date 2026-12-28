@@ -1,6 +1,7 @@
 package cn.orzmc.realtime.paper.device
 
 import cn.orzmc.realtime.core.device.DemoBlock
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
@@ -81,6 +82,130 @@ class DeviceCleanupManagerDemoTest {
 
         assertEquals(Material.GLOWSTONE, fixture.types[Triple(0, 65, 0)])
         assertEquals(DeviceCleanupStatus.NEEDS_ATTENTION, fixture.remainingDisplayStatus())
+    }
+
+    @Test
+    fun `clears retired board cells and backing while leaving an existing wall alone`() {
+        val fixture = boardFixture()
+
+        fixture.process()
+
+        assertEquals(Material.AIR, fixture.types[Triple(0, 65, 0)])
+        assertEquals(Material.AIR, fixture.types[Triple(4, 65, 0)])
+        assertEquals(Material.AIR, fixture.types[Triple(8, 65, 0)])
+        assertEquals(Material.STONE, fixture.types[Triple(12, 65, 0)])
+        assertNull(fixture.remainingJobStatus())
+    }
+
+    private fun boardFixture(): Fixture {
+        val worldId = UUID.randomUUID()
+        val types =
+            mutableMapOf(
+                Triple(0, 65, 0) to Material.REDSTONE_LAMP,
+                Triple(4, 65, 0) to Material.BLACK_CONCRETE,
+                Triple(8, 65, 0) to Material.BLACK_CONCRETE,
+                Triple(12, 65, 0) to Material.STONE,
+            )
+        val mutableWorld =
+            fake<World> { method, args ->
+                when (method.name) {
+                    "getName" -> "world"
+                    "getUID" -> worldId
+                    "isChunkLoaded" -> true
+                    "getBlockAt" -> {
+                        val key = Triple(args!![0] as Int, args[1] as Int, args[2] as Int)
+                        fake<Block> { blockMethod, blockArgs ->
+                            when (blockMethod.name) {
+                                "getType" -> types.getOrDefault(key, Material.AIR)
+                                "setType" -> {
+                                    types[key] = blockArgs!![0] as Material
+                                    null
+                                }
+                                else -> null
+                            }
+                        }
+                    }
+                    else -> null
+                }
+            }
+        val chunk =
+            fake<Chunk> { method, _ ->
+                when (method.name) {
+                    "getX" -> 0
+                    "getZ" -> 0
+                    "getWorld" -> mutableWorld
+                    else -> null
+                }
+            }
+        val plugin = fake<Plugin> { _, _ -> null }
+        val scheduledTask = fakeScheduledTask()
+        val globalCallbacks = mutableListOf<Consumer<ScheduledTask>>()
+        val globalScheduler =
+            fake<GlobalRegionScheduler> { method, args ->
+                if (method.name == "run") globalCallbacks += args!![1] as Consumer<ScheduledTask>
+                scheduledTask
+            }
+        val regionCallbacks = mutableListOf<Consumer<ScheduledTask>>()
+        val regionScheduler =
+            fake<RegionScheduler> { method, args ->
+                if (method.name == "run") regionCallbacks += args!![2] as Consumer<ScheduledTask>
+                scheduledTask
+            }
+        val scheduler = PaperFoliaScheduler(plugin, globalScheduler, regionScheduler)
+        val job =
+            DeviceCleanupJob(
+                id = UUID.randomUUID(),
+                deviceId = UUID.randomUUID(),
+                deviceName = "wall",
+                worldName = "world",
+                worldId = worldId,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                display =
+                    listOf(
+                        DeviceCleanupDemo(DemoBlock(0, 65, 0, "minecraft:redstone_lamp")),
+                        DeviceCleanupDemo(DemoBlock(4, 65, 0, "minecraft:redstone_lamp")),
+                        DeviceCleanupDemo(DemoBlock(8, 65, 0, "minecraft:black_concrete")),
+                        DeviceCleanupDemo(DemoBlock(12, 65, 0, "minecraft:black_concrete")),
+                    ),
+                kind = DeviceKind.SEVEN_SEGMENT,
+            )
+        var activeState = state(job)
+        val manager =
+            DeviceCleanupManager(
+                server = fake<Server> { _, _ -> null },
+                scheduler = scheduler,
+                stateLock = Any(),
+                stateProvider = { activeState },
+                persistStore = {},
+                replaceState = { activeState = it },
+                logger = Logger.getLogger("cleanup-board-test"),
+            )
+        val event = ChunkLoadEvent(chunk, false)
+        return Fixture(
+            types = types,
+            remainingJobStatus = {
+                activeState.cleanupJobs
+                    .singleOrNull()
+                    ?.outputs
+                    ?.firstOrNull()
+                    ?.status
+            },
+            remainingDisplayStatus = {
+                activeState.cleanupJobs
+                    .singleOrNull()
+                    ?.display
+                    ?.firstOrNull()
+                    ?.status
+            },
+            process = {
+                manager.onChunkLoad(event)
+                globalCallbacks.first().accept(scheduledTask)
+                regionCallbacks.toList().forEach { it.accept(scheduledTask) }
+                globalCallbacks.toList().forEach { it.accept(scheduledTask) }
+                globalCallbacks.toList().forEach { it.accept(scheduledTask) }
+            },
+        )
     }
 
     private fun fixture(

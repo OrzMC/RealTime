@@ -71,7 +71,7 @@ untouched.
 
 Slots are laid out with one empty block between them (room for the reading comparator), are ordered hour → minute →
 second, and are bounded by `/rtime create`/`/rtime place` validation. Device definitions and runtime data are stored
-separately from feature configuration (`data/devices.yml`, schema v7). Block access runs on the owning Folia region;
+separately from feature configuration (`data/devices.yml`, schema v8). Block access runs on the owning Folia region;
 unloaded chunks are skipped and refreshed on chunk load, and device updates never force-load chunks. Second clocks are
 rewritten every second, minute clocks when the minute changes, and only slots whose state actually changed are written.
 A 30 s full re-check catches player edits and invalid blocks, and nothing the plugin does not own is ever overwritten.
@@ -86,6 +86,14 @@ spot**, so the operator can see the position and facing before switching the clo
 Retirement is deferred and durable: `/rtime remove` (disabled devices only) queues a cleanup job that clears every slot
 and display block on the owning region, reports foreign content as `NEEDS_ATTENTION` instead of overwriting it, and can
 be retried from `/rtime cleanup retry` once an operator fixes the block.
+
+A second device kind is a **direct-driven seven-segment board** (`/rtime board`; name and options optional, default
+`second`, auto name `board-N`): it shows the same time digits (`HH:MM` / `HH:MM:SS`) directly by writing 3×7 pixel
+glyphs as `redstone_lamp[lit=true]` / `black_concrete`, with blinking `:` separators (0.5 s phase), without lecterns or
+a redstone decoder. A `black_concrete` backing panel (padded one block on every side) sits one block behind the cells
+so the back is flat and front/back are unambiguous, with a visible black border around the glyphs. It uses the same lifecycle (`on`/`off`/`remove`, cleanup queue, limits/areas), shares the
+device name space, occupies an explicit pixel grid in core (`SevenSegmentDisplay`), and turns all cells dark concrete
+when off. Legacy segment-cell boards remain loadable until recreated.
 
 ## Configuration proposal
 
