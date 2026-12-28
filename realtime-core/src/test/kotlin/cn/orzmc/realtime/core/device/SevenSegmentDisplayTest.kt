@@ -123,6 +123,14 @@ class SevenSegmentDisplayTest {
         assertTrue(SevenSegmentDisplay.isPixelLit(4, 3, 0))
         assertTrue(SevenSegmentDisplay.isPixelLit(4, 3, 1))
 
+        // 8 has the same lit border as 0 plus the middle bar; interior cells stay dark.
+        (0 until 7).forEach { row ->
+            assertTrue(SevenSegmentDisplay.isPixelLit(8, row, 0), "8 left row $row")
+            assertTrue(SevenSegmentDisplay.isPixelLit(8, row, 2), "8 right row $row")
+            val expectedCentre = row == 0 || row == 3 || row == 6
+            assertEquals(expectedCentre, SevenSegmentDisplay.isPixelLit(8, row, 1), "8 centre row $row")
+        }
+
         // Every digit uses the full 3×7 height (top and bottom rows both lit).
         for (digit in 0..9) {
             assertTrue((0..2).any { SevenSegmentDisplay.isPixelLit(digit, 0, it) }, "digit $digit top")
