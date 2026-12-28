@@ -68,6 +68,26 @@ class SevenSegmentDisplayTest {
     }
 
     @Test
+    fun `front marker sits in front of the bottom-left cell and faces the viewer`() {
+        assertEquals(
+            DemoBlock(-1, 70, 0, "minecraft:stone_button[face=wall,facing=west]"),
+            SevenSegmentDisplay.frontMarker(LayoutAxis.X_PLUS, 0, 70, 0),
+        )
+        assertEquals(
+            DemoBlock(1, 70, 0, "minecraft:stone_button[face=wall,facing=east]"),
+            SevenSegmentDisplay.frontMarker(LayoutAxis.X_MINUS, 0, 70, 0),
+        )
+        assertEquals(
+            DemoBlock(0, 70, -1, "minecraft:stone_button[face=wall,facing=north]"),
+            SevenSegmentDisplay.frontMarker(LayoutAxis.Z_PLUS, 0, 70, 0),
+        )
+        assertEquals(
+            DemoBlock(0, 70, 1, "minecraft:stone_button[face=wall,facing=south]"),
+            SevenSegmentDisplay.frontMarker(LayoutAxis.Z_MINUS, 0, 70, 0),
+        )
+    }
+
+    @Test
     fun `facing rotates the display to the viewer's right`() {
         val north = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
         val south = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.Z_PLUS, 0, 70, 0)

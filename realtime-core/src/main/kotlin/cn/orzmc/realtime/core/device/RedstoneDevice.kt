@@ -72,6 +72,11 @@ class RedstoneDevice(
             require(this.demoBlocks.none { Triple(it.x, it.y, it.z) in slotPositions }) {
                 "Device display blocks must not overlap output slots"
             }
+        } else {
+            val lampPositions = lamps.map { Triple(it.x, it.y, it.z) }.toSet()
+            require(this.demoBlocks.none { Triple(it.x, it.y, it.z) in lampPositions }) {
+                "Device display blocks must not overlap display lamps"
+            }
         }
     }
 
@@ -92,7 +97,7 @@ class RedstoneDevice(
 
     private fun validateSevenSegment() {
         require(outputs.isEmpty()) { "A seven-segment board must not define lectern outputs" }
-        require(demoBlocks.isEmpty()) { "A seven-segment board must not define demo display blocks" }
+        require(demoBlocks.size <= 1) { "A seven-segment board may define at most one front marker" }
         require(lamps.isNotEmpty()) { "A seven-segment board must define its lamps" }
         require(lamps.all { it.digit in 0 until resolution.digitCount }) {
             "Display lamp digit must be between 0 and ${resolution.digitCount - 1}"

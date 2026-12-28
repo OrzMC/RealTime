@@ -80,7 +80,8 @@ The core maps local time onto digits in hour → minute → second order ([`Time
 - `place` writes a single slot through `DevicePlacement.placeSlotNow`, which builds the lectern with the requested
   facing and the current digit — positioning a slot is visible and reviewable instead of a silent coordinate change.
 - Seven-segment boards are a display-only `DeviceKind.SEVEN_SEGMENT`: `SevenSegmentDisplay` computes a 3×7 grid per digit
-  (17 lamps per digit), the manager toggles `redstone_lamp[lit]` directly, and off keeps the lamps unlit.
+  (17 segment cells per digit), the manager writes lit segments as `redstone_lamp[lit=true]` and dark segments as
+  `black_concrete` (no physics updates), plus one front-only wall button marker; off turns every cell dark concrete.
 
 The Paper adapter persists validated device records in `data/devices.yml` (schema v8) and runs every block access on
 the owning region: global work calculates the frame, region work checks `World.isChunkLoaded` before touching a block,

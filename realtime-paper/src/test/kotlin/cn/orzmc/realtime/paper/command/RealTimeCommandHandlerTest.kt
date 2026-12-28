@@ -142,13 +142,17 @@ class RealTimeCommandHandlerTest {
         val target = target(EDIT, placement = placement())
         val handler = handler(administration = administration)
 
-        handler.execute(target, arrayOf("board", "wall"))
+        handler.execute(target, arrayOf("board", "wall", "second"))
 
         val request = checkNotNull(administration.created)
         assertEquals("wall", request.name)
         assertEquals(OutputResolution.SECOND, request.resolution)
         assertTrue(request.outputs.isEmpty())
-        assertTrue(request.demoBlocks.isEmpty())
+        assertEquals(1, request.demoBlocks.size)
+        assertEquals(
+            DemoBlock(99, 64, 5, "minecraft:stone_button[face=wall,facing=west]"),
+            request.demoBlocks.single(),
+        )
         assertEquals(cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT, request.kind)
         assertEquals(102, request.lamps.size)
         assertEquals(true, request.enabled)
@@ -156,6 +160,23 @@ class RealTimeCommandHandlerTest {
         assertTrue(request.lamps.all { it.x == 100 })
         assertEquals(100, request.lamps.minOf { it.x })
         assertTrue(target.messages.any { it.contains("七段灯牌") && it.contains("102") }, target.messages.toString())
+    }
+
+    @Test
+    fun `bare board auto-names itself and uses the compact minute default`() {
+        val existing = clock("board-1", enabled = true)
+        val administration = RecordingDeviceAdministration(listOf(existing))
+        val target = target(EDIT, placement = placement())
+        val handler = handler(administration = administration)
+
+        handler.execute(target, arrayOf("board"))
+
+        val request = checkNotNull(administration.created)
+        assertEquals("board-2", request.name)
+        assertEquals(OutputResolution.MINUTE, request.resolution)
+        assertEquals(68, request.lamps.size)
+        assertEquals(1, request.demoBlocks.size)
+        assertTrue(target.messages.any { it.contains("board-2") && it.contains("68") }, target.messages.toString())
     }
 
     @Test
@@ -173,6 +194,11 @@ class RealTimeCommandHandlerTest {
         assertEquals(10, request.lamps.minOf { it.x })
         assertEquals(70, request.lamps.maxOf { it.y })
         assertEquals(24, request.lamps.maxOf { it.x })
+        // Viewer faces north: front normal is south (+z); marker sits one block in front.
+        assertEquals(
+            DemoBlock(10, 64, -2, "minecraft:stone_button[face=wall,facing=south]"),
+            request.demoBlocks.single(),
+        )
     }
 
     @Test
@@ -244,12 +270,13 @@ class RealTimeCommandHandlerTest {
 
         target.messages.clear()
         handler.execute(target, arrayOf("wall"))
-        assertTrue(target.messages.any { it.contains("68 盏红石灯") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("68 个段位") }, target.messages.toString())
 
         target.messages.clear()
         handler.execute(target, arrayOf("help", "board"))
-        assertTrue(target.messages.any { it.contains("/rtime board <名字>") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("/rtime board [名字]") }, target.messages.toString())
         assertTrue(target.messages.any { it.contains("102") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("黑色混凝土") }, target.messages.toString())
     }
 
     @Test

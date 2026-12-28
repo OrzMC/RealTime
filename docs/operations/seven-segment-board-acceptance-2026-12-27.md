@@ -67,6 +67,20 @@
 于是已点亮的灯被邻接更新熄灭。改为 `setBlockData(..., false)` 后 Paper/Folia 均 102/102 精确匹配；
 `RedstoneDeviceManagerBoardTest` 增加了“灯牌写入不得带 physics=true”的回归断言。
 
+## 2026-12-28 补充验收：简化命令 + 高对比度 + 正反面标记
+
+根据维护者手动验收反馈（指令过长、白天对比度低、正反面难区分）调整后，在一次性 Paper 26.3-277 上复验：
+
+- 布局：`minute`，锚点 `(16, 100, 0)` facing east；灯位亮段 = `redstone_lamp[lit=true]`，暗段 = `black_concrete`；
+  正面左下角（`15 100 0`）= `stone_button[face=wall,facing=west]`。
+- 方块探针结果（`execute if block ... run say`，均在 `server.log` 命中）：
+  - `MARKER_OK`（正面按钮 blockstate 正确附着）、`ACTIVE_OK`（小时十位亮段是点亮红石灯）、`DARK_OK`（中段暗段是黑色混凝土）
+  - `/rtime off wall` 后 `OFF_DARK_OK`（亮段变黑色混凝土）且 `OFF_MARKER_OK`（按钮保留）
+  - `/rtime on wall` 后 `ON_ACTIVE_OK`（亮段恢复红石灯）
+  - `/rtime remove wall` 后 `/rtime cleanup` 为空，`CLEAN_CELL_OK`、`CLEAN_MARKER_OK`（段位与按钮都清成空气）
+- `/rtime status`：`灯牌：1 台 · 段位：68 个`、`展示方块：放置 1`、`非法方块：0`、`写入失败：0`；`server.log` 无异常/ERROR。
+- 该次验证 jar sha256 `efa5f4a9…7174b6e`；命令最简形式 `/rtime board`（自动名 `board-1`、默认 `minute`）由单元测试覆盖。
+
 ## 备注
 
 - 灯牌是插件直驱的，不依赖比较器/解码器/红石传播；在 Folia 上跨区块（region）仍能正确刷新，每个区块独立调度。

@@ -391,17 +391,19 @@ class RealTimeCommandHandler(
                 ?: Coordinates(placement.x, placement.y, placement.z)
         val worldName = placement.worldName
         val axis = spec.facing ?: placement.axis ?: LayoutAxis.X_PLUS
+        val name = invocation.name ?: nextBoardName(administration.list())
         val lamps = SevenSegmentDisplay.layout(spec.resolution, axis, origin.x, origin.y, origin.z)
+        val marker = SevenSegmentDisplay.frontMarker(axis, origin.x, origin.y, origin.z)
         if (!acquireEditSlot(target, state)) return
 
         runCatching {
             administration.create(
                 DeviceCreateRequest(
-                    name = invocation.name,
+                    name = name,
                     worldName = worldName,
                     resolution = spec.resolution,
                     outputs = emptyList(),
-                    demoBlocks = emptyList(),
+                    demoBlocks = listOf(marker),
                     enabled = true,
                     kind = DeviceKind.SEVEN_SEGMENT,
                     lamps = lamps,
@@ -411,7 +413,7 @@ class RealTimeCommandHandler(
             onSuccess = { device ->
                 logger?.info(
                     "RealTime board '${device.name}' (${device.id}) created by ${target.actorName}: " +
-                        "${device.worldName} ${device.resolution.label} ${device.lamps.size} lamps, anchor " +
+                        "${device.worldName} ${device.resolution.label} ${device.lamps.size} segments, anchor " +
                         "${origin.x},${origin.y},${origin.z}",
                 )
                 target.sendMessage(
@@ -430,6 +432,17 @@ class RealTimeCommandHandler(
             },
             onFailure = { exception -> sendEditFailure(target, state, exception) },
         )
+    }
+
+    /** First free auto name for `/rtime board` without an explicit name. */
+    private fun nextBoardName(devices: List<RedstoneDevice>): String {
+        val occupied = devices.map { it.name.lowercase() }.toSet()
+        var index = 1
+        while (true) {
+            val candidate = "board-$index"
+            if (candidate !in occupied) return candidate
+            index += 1
+        }
     }
 
     private fun toggleDevice(

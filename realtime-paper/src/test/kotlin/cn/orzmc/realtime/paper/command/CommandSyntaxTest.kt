@@ -69,17 +69,27 @@ class CommandSyntaxTest {
     }
 
     @Test
-    fun `board defaults to second and accepts resolution, origin and facing`() {
+    fun `board is minimal, defaults to minute and accepts optional name, resolution, origin and facing`() {
+        val bare = parse("board") as CommandSyntax.Invocation.Board
+        assertEquals(null, bare.name)
+        assertEquals(OutputResolution.MINUTE, bare.spec.resolution)
+        assertEquals(null, bare.spec.at)
+        assertEquals(null, bare.spec.facing)
+
+        val optionFirst = parse("board", "second") as CommandSyntax.Invocation.Board
+        assertEquals(null, optionFirst.name)
+        assertEquals(OutputResolution.SECOND, optionFirst.spec.resolution)
+
         val plain = parse("board", "wall") as CommandSyntax.Invocation.Board
         assertEquals("wall", plain.name)
-        assertEquals(OutputResolution.SECOND, plain.spec.resolution)
+        assertEquals(OutputResolution.MINUTE, plain.spec.resolution)
         assertEquals(null, plain.spec.at)
         assertEquals(null, plain.spec.facing)
 
         val explicit =
-            parse("board", "wall", "facing", "west", "at", "10", "64", "-3", "minute") as
+            parse("board", "wall", "facing", "west", "at", "10", "64", "-3", "second") as
                 CommandSyntax.Invocation.Board
-        assertEquals(OutputResolution.MINUTE, explicit.spec.resolution)
+        assertEquals(OutputResolution.SECOND, explicit.spec.resolution)
         assertEquals(absolute(10, 64, -3), explicit.spec.at)
         assertEquals(LayoutAxis.X_MINUS, explicit.spec.facing)
     }
@@ -89,6 +99,9 @@ class CommandSyntaxTest {
         val manual = parse("board", "wall", "manual") as CommandSyntax.Invocation.Invalid
         assertEquals("command.board.unknown-option", manual.key)
         assertEquals("manual", manual.placeholders["value"])
+
+        val bareManual = parse("board", "manual") as CommandSyntax.Invocation.Invalid
+        assertEquals("command.board.unknown-option", bareManual.key)
 
         val nodisplay = parse("board", "wall", "nodisplay") as CommandSyntax.Invocation.Invalid
         assertEquals("command.board.unknown-option", nodisplay.key)
@@ -101,7 +114,6 @@ class CommandSyntaxTest {
             "command.create.reserved-name",
             (parse("create", "board") as CommandSyntax.Invocation.Invalid).key,
         )
-        assertEquals("command.usage", (parse("board") as CommandSyntax.Invocation.Invalid).key)
     }
 
     @Test

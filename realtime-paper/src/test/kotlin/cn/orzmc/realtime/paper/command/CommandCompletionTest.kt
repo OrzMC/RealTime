@@ -60,7 +60,10 @@ class CommandCompletionTest {
 
     @Test
     fun `board completes only its own options`() {
-        assertEquals(emptyList<String>(), complete("board", ""))
+        assertEquals(
+            listOf("minute", "second", "at", "facing"),
+            complete("board", ""),
+        )
         assertEquals(
             listOf("minute", "second", "at", "facing"),
             complete("board", "lobby", ""),
@@ -70,6 +73,8 @@ class CommandCompletionTest {
             listOf("minute", "second", "at"),
             complete("board", "lobby", "facing", "north", ""),
         )
+        // Without a name the first option still completes.
+        assertEquals(listOf("second"), complete("board", "sec"))
     }
 
     @Test

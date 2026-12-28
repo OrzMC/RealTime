@@ -1,5 +1,6 @@
 package cn.orzmc.realtime.paper.device
 
+import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.paper.command.RuntimeState
 import cn.orzmc.realtime.paper.scheduler.PaperFoliaScheduler
 import org.bukkit.Location
@@ -155,6 +156,15 @@ class DeviceCleanupManager(
                             ?: return@runRegion
 
                     val expectedMaterial = Material.matchMaterial(block.material)
+                    val boardSegment =
+                        currentJob.kind == DeviceKind.SEVEN_SEGMENT &&
+                            block.material == "minecraft:redstone_lamp"
+                    val accepted =
+                        if (boardSegment) {
+                            setOf(Material.REDSTONE_LAMP, Material.BLACK_CONCRETE)
+                        } else {
+                            setOfNotNull(expectedMaterial)
+                        }
                     val target2 = targetWorld.getBlockAt(block.x, block.y, block.z)
                     val outcome =
                         when {
@@ -162,13 +172,18 @@ class DeviceCleanupManager(
                                 DeviceCleanupStatus.NEEDS_ATTENTION to
                                     "Unsupported demo block data ${block.data}"
                             target2.type == Material.AIR -> DeviceCleanupStatus.CLEARED to null
-                            target2.type == expectedMaterial -> {
-                                target2.setType(Material.AIR, true)
+                            target2.type in accepted -> {
+                                // Board cells are physics-free display blocks; removing them must
+                                // not pop the front marker or cascade neighbour updates.
+                                target2.setType(
+                                    Material.AIR,
+                                    currentJob.kind != DeviceKind.SEVEN_SEGMENT,
+                                )
                                 DeviceCleanupStatus.CLEARED to null
                             }
                             else ->
                                 DeviceCleanupStatus.NEEDS_ATTENTION to
-                                    "Expected AIR or $expectedMaterial, found ${target2.type}"
+                                    "Expected AIR or ${accepted.joinToString(" or ")}, found ${target2.type}"
                         }
                     pendingResults.add(
                         CleanupResult(

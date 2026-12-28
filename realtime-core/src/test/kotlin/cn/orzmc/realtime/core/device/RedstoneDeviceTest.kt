@@ -170,6 +170,33 @@ class RedstoneDeviceTest {
         assertEquals(0, board.outputCount)
         assertEquals(lamps, board.lamps)
 
+        val withMarker =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "wall-marker",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                demoBlocks = listOf(SevenSegmentDisplay.frontMarker(LayoutAxis.Z_MINUS, 0, 70, 0)),
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        assertEquals(1, withMarker.demoBlocks.size)
+        assertThrows(IllegalArgumentException::class.java) {
+            RedstoneDevice(
+                UUID.randomUUID(),
+                "overlap",
+                "world",
+                true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                demoBlocks = listOf(DemoBlock(0, 70, 0, "minecraft:stone_button")),
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = lamps,
+            )
+        }
+
         assertThrows(IllegalArgumentException::class.java) {
             RedstoneDevice(
                 UUID.randomUUID(),

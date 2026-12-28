@@ -161,9 +161,10 @@ class RedstoneDeviceManager(
             .asSequence()
             .filter { it.worldName == world.name && it.demoBlocks.isNotEmpty() }
             .forEach { device ->
+                val present = state.isDemoPresent(device)
                 device.demoBlocks
                     .filter { it.x shr 4 == chunk.x && it.z shr 4 == chunk.z }
-                    .forEach { block -> applyDemoBlock(world, device, block, present = device.enabled) }
+                    .forEach { block -> applyDemoBlock(world, device, block, present) }
             }
         state.devices
             .asSequence()
@@ -230,7 +231,7 @@ class RedstoneDeviceManager(
         state.devices
             .asSequence()
             .filter { it.demoBlocks.isNotEmpty() }
-            .filter { includeDisabled || it.enabled }
+            .filter { includeDisabled || it.enabled || it.isSevenSegmentBoard }
             .forEach { device ->
                 val present = state.isDemoPresent(device)
                 if (demoState[device.id] == present) return@forEach
@@ -257,7 +258,9 @@ class RedstoneDeviceManager(
     }
 
     private fun RuntimeState.isDemoPresent(device: RedstoneDevice): Boolean =
-        device.enabled && configuration.generalEnabled && redstoneConfiguration.enabled
+        configuration.generalEnabled &&
+            redstoneConfiguration.enabled &&
+            (device.isSevenSegmentBoard || device.enabled)
 
     private fun applyDemoBlock(
         world: World,
@@ -274,12 +277,13 @@ class RedstoneDeviceManager(
             }
         val target = world.getBlockAt(block.x, block.y, block.z)
         val current = target.type
+        val physics = !device.isSevenSegmentBoard
         try {
             if (present) {
                 when {
                     current == expected.material -> Unit
                     current == Material.AIR -> {
-                        target.setBlockData(expected, true)
+                        target.setBlockData(expected, physics)
                         demoBlocksPlaced.incrementAndGet()
                     }
                     else -> invalidDemoBlock(device, block, world, "is $current, expected AIR or ${expected.material}")
@@ -288,7 +292,7 @@ class RedstoneDeviceManager(
                 when {
                     current == Material.AIR -> Unit
                     current == expected.material -> {
-                        target.setType(Material.AIR, true)
+                        target.setType(Material.AIR, physics)
                         demoBlocksCleared.incrementAndGet()
                     }
                     else -> invalidDemoBlock(device, block, world, "is $current, expected AIR or ${expected.material}")
@@ -347,13 +351,14 @@ class RedstoneDeviceManager(
     }
 
     /**
-     * Toggles the directly driven lamps of seven-segment boards.
+     * Toggles the directly driven segment cells of seven-segment boards.
      *
-     * Only lamps whose desired state differs from the last applied frame are
-     * dispatched, grouped per chunk/region because lamps are independent blocks and
-     * need no cross-region redstone propagation. A forced refresh or the periodic
-     * full check re-reads every lamp so manual edits are noticed and repaired; a
-     * disabled board goes dark without removing its lamps.
+     * Lit segments are glowing redstone lamps and unlit segments are black concrete,
+     * so the digits stay readable in daylight. Only cells whose desired state differs
+     * from the last applied frame are dispatched, grouped per chunk/region because
+     * cells are independent blocks and need no cross-region redstone propagation. A
+     * forced refresh or the periodic full check re-reads every cell so manual edits
+     * are noticed and repaired; a disabled board turns every cell dark.
      */
     private fun scheduleDisplayLamps(
         state: RuntimeState,
@@ -467,42 +472,10 @@ class RedstoneDeviceManager(
         outputChecks.incrementAndGet()
         try {
             val block = world.getBlockAt(lamp.x, lamp.y, lamp.z)
-            when (block.type) {
-                Material.AIR -> {
-                    if (!placeMissing) {
-                        // Redstone module off: never place new lamps, only settle existing ones.
-                        unchangedOutputs.incrementAndGet()
-                        return
-                    }
-                    // Direct-driven lamps must not run neighbour updates: a redstone
-                    // lamp recalculates `lit` from redstone power on a neighbour change,
-                    // which would extinguish it because this board has no wiring.
-                    block.setBlockData(blockDataFactory("minecraft:redstone_lamp[lit=$lit]"), false)
-                    powerChanges.incrementAndGet()
-                }
-                Material.REDSTONE_LAMP -> {
-                    val data = block.blockData
-                    val lightable = data as? Lightable
-                    if (lightable == null) {
-                        invalidDisplayLamp(device, lamp, world, "does not expose a lightable state")
-                        return
-                    }
-                    if (lightable.isLit == lit) {
-                        unchangedOutputs.incrementAndGet()
-                        return
-                    }
-                    val updated = data.clone() as Lightable
-                    updated.isLit = lit
-                    block.setBlockData(updated as BlockData, false)
-                    powerChanges.incrementAndGet()
-                }
-                else ->
-                    invalidDisplayLamp(
-                        device,
-                        lamp,
-                        world,
-                        "is ${block.type}, expected AIR or ${Material.REDSTONE_LAMP}",
-                    )
+            if (lit) {
+                applyLitSegment(world, block, device, lamp, placeMissing)
+            } else {
+                applyDarkSegment(world, block, device, lamp, placeMissing)
             }
         } catch (exception: Exception) {
             writeFailures.incrementAndGet()
@@ -510,6 +483,87 @@ class RedstoneDeviceManager(
                 "RealTime board '${device.name}' lamp at " +
                     "${world.name}:${lamp.x},${lamp.y},${lamp.z} failed: ${exception.message}",
             )
+        }
+    }
+
+    private fun applyLitSegment(
+        world: World,
+        block: org.bukkit.block.Block,
+        device: RedstoneDevice,
+        lamp: DisplayLamp,
+        placeMissing: Boolean,
+    ) {
+        when (block.type) {
+            Material.AIR -> {
+                if (!placeMissing) {
+                    // Redstone module off: never place new cells, only settle existing ones.
+                    unchangedOutputs.incrementAndGet()
+                    return
+                }
+                // Direct-driven cells must not run neighbour updates: a redstone
+                // lamp recalculates `lit` from redstone power on a neighbour change,
+                // which would extinguish it because this board has no wiring.
+                block.setBlockData(blockDataFactory(SevenSegmentDisplay.ACTIVE_DATA), false)
+                powerChanges.incrementAndGet()
+            }
+            Material.REDSTONE_LAMP -> {
+                val data = block.blockData
+                val lightable = data as? Lightable
+                if (lightable == null) {
+                    invalidDisplayLamp(device, lamp, world, "does not expose a lightable state")
+                    return
+                }
+                if (lightable.isLit) {
+                    unchangedOutputs.incrementAndGet()
+                    return
+                }
+                val updated = data.clone() as Lightable
+                updated.isLit = true
+                block.setBlockData(updated as BlockData, false)
+                powerChanges.incrementAndGet()
+            }
+            Material.BLACK_CONCRETE -> {
+                block.setBlockData(blockDataFactory(SevenSegmentDisplay.ACTIVE_DATA), false)
+                powerChanges.incrementAndGet()
+            }
+            else ->
+                invalidDisplayLamp(
+                    device,
+                    lamp,
+                    world,
+                    "is ${block.type}, expected AIR, REDSTONE_LAMP or BLACK_CONCRETE",
+                )
+        }
+    }
+
+    private fun applyDarkSegment(
+        world: World,
+        block: org.bukkit.block.Block,
+        device: RedstoneDevice,
+        lamp: DisplayLamp,
+        placeMissing: Boolean,
+    ) {
+        when (block.type) {
+            Material.BLACK_CONCRETE -> unchangedOutputs.incrementAndGet()
+            Material.AIR -> {
+                if (!placeMissing) {
+                    unchangedOutputs.incrementAndGet()
+                    return
+                }
+                block.setBlockData(blockDataFactory(SevenSegmentDisplay.INACTIVE_DATA), false)
+                powerChanges.incrementAndGet()
+            }
+            Material.REDSTONE_LAMP -> {
+                block.setBlockData(blockDataFactory(SevenSegmentDisplay.INACTIVE_DATA), false)
+                powerChanges.incrementAndGet()
+            }
+            else ->
+                invalidDisplayLamp(
+                    device,
+                    lamp,
+                    world,
+                    "is ${block.type}, expected AIR, REDSTONE_LAMP or BLACK_CONCRETE",
+                )
         }
     }
 

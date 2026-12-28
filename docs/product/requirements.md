@@ -87,10 +87,12 @@ Retirement is deferred and durable: `/rtime remove` (disabled devices only) queu
 and display block on the owning region, reports foreign content as `NEEDS_ATTENTION` instead of overwriting it, and can
 be retried from `/rtime cleanup retry` once an operator fixes the block.
 
-A second device kind is a **direct-driven seven-segment redstone-lamp board** (`/rtime board`): it shows the same time
-digits (`HHmmss` / `HHmm`) directly by toggling redstone lamp `lit` states, without lecterns or a redstone decoder. It
-uses the same lifecycle (`on`/`off`/`remove`, cleanup queue, limits/areas), shares the device name space, occupies an
-explicit lamp grid in core (`SevenSegmentDisplay`), and keeps its lamps unlit when off.
+A second device kind is a **direct-driven seven-segment board** (`/rtime board`; name and options optional, default
+`minute`, auto name `board-N`): it shows the same time digits (`HHmm` / `HHmmss`) directly by writing lit segments as
+`redstone_lamp[lit=true]` and dark segments as `black_concrete`, without lecterns or a redstone decoder. It uses the same
+lifecycle (`on`/`off`/`remove`, cleanup queue, limits/areas), shares the device name space, occupies an explicit segment
+cell grid in core (`SevenSegmentDisplay`), adds a front-only button marker for orientation, and turns all cells dark
+concrete when off.
 
 ## Configuration proposal
 

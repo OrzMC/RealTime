@@ -52,6 +52,18 @@ object SevenSegmentDisplay {
     /** Redstone lamps placed per digit: 3 horizontal segments × 3 + 4 vertical × 2. */
     const val LAMPS_PER_DIGIT: Int = 17
 
+    /** Block state of a lit segment: a glowing redstone lamp. */
+    const val ACTIVE_DATA: String = "minecraft:redstone_lamp[lit=true]"
+
+    /**
+     * Block state of an unlit segment: black concrete instead of an unlit redstone
+     * lamp, so daylight contrast stays high (a dark segment against a bright lamp).
+     */
+    const val INACTIVE_DATA: String = "minecraft:black_concrete"
+
+    /** Materials an existing segment cell may have before the plugin owns it. */
+    val SEGMENT_MATERIALS: Set<String> = setOf("minecraft:redstone_lamp", "minecraft:black_concrete")
+
     private val SEGMENT_CELLS: Map<SevenSegment, List<Pair<Int, Int>>> =
         mapOf(
             SevenSegment.A to listOf(0 to 0, 1 to 0, 2 to 0),
@@ -127,6 +139,33 @@ object SevenSegmentDisplay {
         digit: Int,
         segment: SevenSegment,
     ): Boolean = segment in litSegments(digit)
+
+    /**
+     * One front-face marker placed beside the bottom-left cell so a free-standing
+     * board is visibly one-sided: the button exists only on the viewer's side.
+     */
+    fun frontMarker(
+        axis: LayoutAxis,
+        originX: Int,
+        originY: Int,
+        originZ: Int,
+    ): DemoBlock {
+        val front =
+            when (axis) {
+                // `axis` is the direction the viewer faces; the front normal points
+                // back towards the viewer. The button faces the viewer as well.
+                LayoutAxis.X_PLUS -> Triple(-1, 0, "west")
+                LayoutAxis.X_MINUS -> Triple(1, 0, "east")
+                LayoutAxis.Z_PLUS -> Triple(0, -1, "north")
+                LayoutAxis.Z_MINUS -> Triple(0, 1, "south")
+            }
+        return DemoBlock(
+            originX + front.first,
+            originY,
+            originZ + front.second,
+            "minecraft:stone_button[face=wall,facing=${front.third}]",
+        )
+    }
 
     /** Width of a complete display in blocks (all digits and gaps). */
     fun width(resolution: OutputResolution): Int {

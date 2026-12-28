@@ -83,10 +83,12 @@ See [isolated Agent worktrees](docs/development/agent-worktrees.md) for the mult
   display and leave every slot unpositioned, so `/rtime place <name> <slot>` can drop each lectern exactly where the
   machine has room — **the lectern appears immediately**, facing you. Authoring is bounded by
   `limits.allowed-areas` / `max-devices` / `edit-cooldown-seconds` and split permissions.
-- **Direct-driven seven-segment lamp board**: `/rtime board <name> [second|minute]` builds a 3×7-per-digit redstone-lamp
-  display in front of the player and drives the lamp `lit` states directly from the wall clock — no decoder to build and
-  no comparator wiring needed. It shows the same time digits as the signal clocks (no date yet), shares `on`/`off`/
-  `remove` and the cleanup queue, and is safe across Folia regions because lamps are independent blocks.
+- **Direct-driven seven-segment board**: `/rtime board` (name/options all optional; auto-named `board-N`, default
+  `minute`, add `second` for seconds) builds a 3×7-per-digit display in front of the player and drives each segment cell
+  directly from the wall clock: lit = redstone lamp, dark = black concrete for strong daylight contrast, plus a
+  front-only button marker. No decoder to build and no comparator wiring needed; it shows the same time digits as the
+  signal clocks (no date yet), shares `on`/`off`/`remove` and the cleanup queue, and is safe across Folia regions because
+  cells are independent blocks.
 - **Durable lifecycle**: turning a clock off keeps its lecterns and drops the book (comparator reads 0); `remove`
   queues a crash-safe cleanup job, and a `NEEDS_ATTENTION` entry means "that block is not ours" — never overwritten,
   retry it or dismiss the job.

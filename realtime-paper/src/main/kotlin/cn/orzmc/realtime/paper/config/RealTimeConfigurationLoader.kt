@@ -222,7 +222,7 @@ class RealTimeConfigurationLoader {
                 "command.syntax.create" to
                     "/rtime create <名字> [second|minute] [manual] [nodisplay] [at x y z] [facing north|south|east|west]",
                 "command.syntax.board" to
-                    "/rtime board <名字> [second|minute] [at x y z] [facing north|south|east|west]",
+                    "/rtime board [名字] [second|minute] [at x y z] [facing north|south|east|west]",
                 "command.syntax.toggle" to "/rtime on|off <钟名>",
                 "command.syntax.place" to "/rtime place <钟名> <槽位> [x y z]",
                 "command.syntax.remove" to "/rtime remove <钟名>",
@@ -243,7 +243,8 @@ class RealTimeConfigurationLoader {
                 "command.device.world" to "{prefix}&7世界：&f{world}",
                 "command.device.resolution" to "{prefix}&7精度：&f{resolution}",
                 "command.device.outputs" to "{prefix}&7槽位（{count}）：",
-                "command.device.board" to "{prefix}&7七段红石灯牌：&f{lamps} 盏红石灯（插件直驱）",
+                "command.device.board" to
+                    "{prefix}&7七段红石灯牌：&f{lamps} 个段位（亮=红石灯，暗=黑色混凝土；插件直驱）",
                 "command.device.output" to "{prefix}&8槽 {bit}：&f{x}, {y}, {z}",
                 "command.device.output-unplaced" to "{prefix}&8槽 {bit}：&7未放置（&f/rtime place {name} {bit}&7 立讲台）",
                 "command.device.hint" to "{prefix}&7操作：",
@@ -275,9 +276,10 @@ class RealTimeConfigurationLoader {
                 "command.create.area" to "{prefix}&c坐标不在允许区域内：&f{world} {x}, {z}",
                 "command.create.conflict" to "{prefix}&c这个位置已经被占用：&f{x}, {y}, {z}",
                 "command.board.built" to
-                    "{prefix}&a已建好七段灯牌 &f{name} &8· &7{resolution} · &7{lamps} 盏红石灯 &8· {state}",
+                    "{prefix}&a已建好七段灯牌 &f{name} &8· &7{resolution} · &7{lamps} 个段位 &8· {state}",
                 "command.board.hint" to
-                    "{prefix}&7灯牌以左下角为锚点向右上展开；&f/rtime off {name}&7 熄灭（灯保留）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。",
+                    "{prefix}&7默认 minute（15×7、68 段），&fsecond &7为 23×7、102 段；正面左下角有按钮、背面没有；" +
+                    "&f/rtime off {name}&7 熄灭为黑（保留段位）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。",
                 "command.board.unknown-option" to
                     "{prefix}&c不认识的参数：&f{value} &7（可用：second / minute / at <x y z> / facing <朝向>）",
                 "command.place.success" to "{prefix}&a槽 {bit} 已放到 &f{x}, {y}, {z}&a，讲台已立起。",
@@ -301,7 +303,7 @@ class RealTimeConfigurationLoader {
                 "command.remove.must-disable" to "{prefix}&c先关机再拆：&f/rtime off {name}",
                 "command.remove.not-found" to "{prefix}&c没有这台钟：&f{name}",
                 "command.status.devices" to "{prefix}&7钟：&f{configured} 台（开着 {enabled} 台）· 槽位：&f{outputs}",
-                "command.status.boards" to "{prefix}&7灯牌：&f{boards} 台 · 红石灯：&f{lamps} 盏",
+                "command.status.boards" to "{prefix}&7灯牌：&f{boards} 台 · 段位：&f{lamps} 个",
                 "command.status.checks" to "{prefix}&7输出检查：&f{checks} · 未加载区块跳过：&f{unloaded} · 过期配置：&f{stale}",
                 "command.status.outcomes" to
                     "{prefix}&7变化：&f{changed} · 无变化：&f{unchanged} · 非法方块：&f{invalid} · 写入失败：&f{failures}",
@@ -326,7 +328,8 @@ class RealTimeConfigurationLoader {
                 "command.help.time" to "{prefix}&f{usage} &7- 现在几点 + 所有钟",
                 "command.help.device" to "{prefix}&f{usage} &7- 这台钟的详情：槽位坐标、还差哪几个",
                 "command.help.create" to "{prefix}&f{usage} &7- 在你面前建一台钟（默认按秒、带展示方块、自动开机）",
-                "command.help.board" to "{prefix}&f{usage} &7- 在你面前建一块直驱七段红石灯牌（只显示时间）",
+                "command.help.board" to
+                    "{prefix}&f{usage} &7- 在你面前建一块直驱七段红石灯牌（不写名字自动起名，默认 minute）",
                 "command.help.toggle" to "{prefix}&f{usage} &7- 开机 / 关机（关机只是取走书，讲台留着）",
                 "command.help.place" to "{prefix}&f{usage} &7- 把某个槽位摆到你看着的位置（讲台立刻立起来）",
                 "command.help.remove" to "{prefix}&f{usage} &7- 拆掉并清理方块（开着的钟会先自动关机）",
@@ -339,8 +342,8 @@ class RealTimeConfigurationLoader {
                     "{prefix}&7默认原点：准星方块外侧的空中那格（没对着方块就是站着那格）；&fmanual &7建完是关机状态，" +
                     "需要逐个 &fplace&7；&fnodisplay &7不放比较器/灯。",
                 "command.help.board-note" to
-                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond &7= 6 位 102 盏灯（23×7），" +
-                    "&fminute &7= 4 位 68 盏灯（15×7）；灯位必须都是空气，冲突方块不会被覆盖。",
+                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fminute &7= 4 位 68 段（15×7），&fsecond &7= 6 位 102 段（23×7）；" +
+                    "亮段为红石灯、暗段为黑色混凝土（白天对比清楚）；正面左下角的按钮是朝向标记（背面没有）；灯位只能是空气或灯牌自己的方块。",
                 "command.help.toggle-note" to
                     "{prefix}&7关机只是取走讲台里的书：讲台留着，比较器读数归零；开机前所有槽位都要有位置。",
                 "command.help.place-note" to

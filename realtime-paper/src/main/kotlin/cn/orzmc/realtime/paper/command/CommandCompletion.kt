@@ -158,8 +158,12 @@ object CommandCompletion {
         raw: String,
         matching: (List<String>) -> List<String>,
     ): List<String> {
-        if (rest.isEmpty()) return emptyList()
-        val options = rest.drop(1).map { it.lowercase(Locale.ROOT) }
+        val optionKeywords = setOf("minute", "second", "at", "facing")
+        if (rest.isEmpty()) return matching(optionKeywords.toList())
+        val hasName =
+            rest.first().lowercase(Locale.ROOT) !in optionKeywords &&
+                rest.first().lowercase(Locale.ROOT) !in setOf("manual", "nodisplay")
+        val options = (if (hasName) rest.drop(1) else rest).map { it.lowercase(Locale.ROOT) }
         val atIndex = options.indexOfLast { it == AT }
         if (atIndex >= 0 && options.size - atIndex - 1 < 3) return matching(listOf(RELATIVE))
         if (options.lastOrNull() == FACING) return matching(FACINGS)

@@ -22,6 +22,9 @@ object CommandSyntax {
     /** A clock shows seconds unless `minute` is asked for. */
     val DEFAULT_RESOLUTION: OutputResolution = OutputResolution.SECOND
 
+    /** A board is smallest and quickest with four digits (`HHmm`) unless asked otherwise. */
+    val DEFAULT_BOARD_RESOLUTION: OutputResolution = OutputResolution.MINUTE
+
     const val CREATE = "create"
     const val BOARD = "board"
     const val ON = "on"
@@ -92,9 +95,9 @@ object CommandSyntax {
             val spec: CreateSpec,
         ) : Invocation
 
-        /** `/rtime board <name> ...`: a direct-driven seven-segment lamp display. */
+        /** `/rtime board [name] ...`: a direct-driven seven-segment display; null name is auto-generated. */
         data class Board(
-            val name: String,
+            val name: String?,
             val spec: BoardSpec,
         ) : Invocation
 
@@ -205,7 +208,7 @@ object CommandSyntax {
     )
 
     data class BoardSpec(
-        val resolution: OutputResolution = DEFAULT_RESOLUTION,
+        val resolution: OutputResolution = DEFAULT_BOARD_RESOLUTION,
         /** Explicit bottom-left anchor; `~` offsets are resolved against the sender. */
         val at: CoordinateInput? = null,
         /** Direction the viewer faces, defaults to the player's facing. */
@@ -390,18 +393,23 @@ object CommandSyntax {
     }
 
     private fun parseBoard(rest: List<String>): Invocation {
-        val name = rest.firstOrNull() ?: return usage(BOARD)
-        if (name.lowercase(Locale.ROOT) in RESERVED_NAMES) {
-            return Invocation.Invalid("command.create.reserved-name", mapOf("name" to name))
-        }
-        if (name.length > MAX_NAME_LENGTH || name.any { it in INVALID_NAME_CHARS }) {
-            return Invocation.Invalid("command.create.invalid-name", mapOf("name" to name))
+        var name: String? = null
+        var index = 0
+        val first = rest.firstOrNull()
+        if (first != null && first.lowercase(Locale.ROOT) !in BOARD_OPTION_KEYWORDS) {
+            if (first.lowercase(Locale.ROOT) in RESERVED_NAMES) {
+                return Invocation.Invalid("command.create.reserved-name", mapOf("name" to first))
+            }
+            if (first.length > MAX_NAME_LENGTH || first.any { it in INVALID_NAME_CHARS }) {
+                return Invocation.Invalid("command.create.invalid-name", mapOf("name" to first))
+            }
+            name = first
+            index = 1
         }
         var resolution: OutputResolution? = null
         var at: CoordinateInput? = null
         var facing: LayoutAxis? = null
 
-        var index = 1
         while (index < rest.size) {
             val token = rest[index].lowercase(Locale.ROOT)
             when {
@@ -446,8 +454,10 @@ object CommandSyntax {
                 else -> return Invocation.Invalid("command.board.unknown-option", mapOf("value" to rest[index]))
             }
         }
-        return Invocation.Board(name, BoardSpec(resolution ?: DEFAULT_RESOLUTION, at, facing))
+        return Invocation.Board(name, BoardSpec(resolution ?: DEFAULT_BOARD_RESOLUTION, at, facing))
     }
+
+    private val BOARD_OPTION_KEYWORDS = setOf("minute", "second", "at", "facing", "manual", "nodisplay")
 
     private fun parsePlace(rest: List<String>): Invocation {
         val name = rest.firstOrNull() ?: return usage(PLACE)

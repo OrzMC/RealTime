@@ -53,11 +53,16 @@ class RedstoneDeviceManagerBoardTest {
         val board = fixture.initialState.devices.single()
         assertEquals(68, board.lamps.size)
         board.lamps.forEach { lamp ->
-            assertEquals(Material.REDSTONE_LAMP, fixture.typeAt(lamp.x, lamp.y, lamp.z))
-            val expected =
-                SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
+            val expected = SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
+            assertEquals(
+                if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
+                fixture.typeAt(lamp.x, lamp.y, lamp.z),
+                "lamp $lamp",
+            )
             assertEquals(expected, fixture.litAt(lamp.x, lamp.y, lamp.z), "lamp $lamp")
         }
+        val marker = board.demoBlocks.single()
+        assertEquals(Material.STONE_BUTTON, fixture.typeAt(marker.x, marker.y, marker.z))
         assertEquals(1, fixture.manager.snapshot().configuredBoards)
         assertEquals(68, fixture.manager.snapshot().configuredLamps)
         assertEquals(68L, fixture.manager.snapshot().powerChanges)
@@ -81,9 +86,11 @@ class RedstoneDeviceManagerBoardTest {
         fixture.requestRefresh()
         fixture.runPendingRegions()
 
-        assertTrue(board.lamps.all { fixture.typeAt(it.x, it.y, it.z) == Material.REDSTONE_LAMP })
-        assertTrue(board.lamps.none { fixture.litAt(it.x, it.y, it.z) })
         assertEquals(0, fixture.physicsTrueUpdates())
+        assertTrue(board.lamps.all { fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
+        assertTrue(board.lamps.none { fixture.litAt(it.x, it.y, it.z) })
+        val marker = board.demoBlocks.single()
+        assertEquals(Material.STONE_BUTTON, fixture.typeAt(marker.x, marker.y, marker.z))
 
         val enabled = copyBoard(board, enabled = true)
         fixture.replaceState(fixture.initialState.copy(devices = listOf(enabled)))
@@ -110,7 +117,13 @@ class RedstoneDeviceManagerBoardTest {
 
         assertEquals(Material.STONE, fixture.typeAt(first.x, first.y, first.z))
         assertTrue(fixture.manager.snapshot().invalidOutputBlocks > 0)
-        assertTrue(board.lamps.drop(1).all { fixture.typeAt(it.x, it.y, it.z) == Material.REDSTONE_LAMP })
+        board.lamps.drop(1).forEach { lamp ->
+            val expected = SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
+            assertEquals(
+                if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
+                fixture.typeAt(lamp.x, lamp.y, lamp.z),
+            )
+        }
     }
 
     @Test
@@ -133,9 +146,11 @@ class RedstoneDeviceManagerBoardTest {
         val secondOnes = 5
         val board = fixture.initialState.devices.single()
         board.lamps.filter { it.digit == secondOnes }.forEach { lamp ->
+            val expected = SevenSegmentDisplay.isLit(1, lamp.segment)
+            assertEquals(expected, fixture.litAt(lamp.x, lamp.y, lamp.z))
             assertEquals(
-                SevenSegmentDisplay.isLit(1, lamp.segment),
-                fixture.litAt(lamp.x, lamp.y, lamp.z),
+                if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
+                fixture.typeAt(lamp.x, lamp.y, lamp.z),
             )
         }
     }
@@ -172,11 +187,12 @@ class RedstoneDeviceManagerBoardTest {
         board.lamps
             .filter { (it.x shr 4) == targetChunk.first && (it.z shr 4) == targetChunk.second }
             .forEach { lamp ->
-                assertEquals(Material.REDSTONE_LAMP, fixture.typeAt(lamp.x, lamp.y, lamp.z))
+                val expected = SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
                 assertEquals(
-                    SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment),
-                    fixture.litAt(lamp.x, lamp.y, lamp.z),
+                    if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
+                    fixture.typeAt(lamp.x, lamp.y, lamp.z),
                 )
+                assertEquals(expected, fixture.litAt(lamp.x, lamp.y, lamp.z))
             }
     }
 
@@ -193,9 +209,11 @@ class RedstoneDeviceManagerBoardTest {
 
         // Module disabled means no world writes: an empty area stays air.
         assertTrue(board.lamps.all { fixture.typeAt(it.x, it.y, it.z) == Material.AIR })
+        val marker = board.demoBlocks.single()
+        assertEquals(Material.AIR, fixture.typeAt(marker.x, marker.y, marker.z))
         assertEquals(0, fixture.physicsTrueUpdates())
 
-        // Existing lamps are settled dark but not removed or created.
+        // Existing cells settle dark (black concrete) and the marker is removed.
         val placed = fixture(OutputResolution.MINUTE)
         placed.startAndRefresh()
         placed.runPendingRegions()
@@ -205,8 +223,10 @@ class RedstoneDeviceManagerBoardTest {
         )
         placed.requestRefresh()
         placed.runPendingRegions()
-        assertTrue(board.lamps.all { placed.typeAt(it.x, it.y, it.z) == Material.REDSTONE_LAMP })
+        assertTrue(board.lamps.all { placed.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
         assertTrue(board.lamps.none { placed.litAt(it.x, it.y, it.z) })
+        assertEquals(Material.AIR, placed.typeAt(marker.x, marker.y, marker.z))
+        assertEquals(0, placed.physicsTrueUpdates())
     }
 
     private fun copyBoard(
@@ -296,6 +316,29 @@ class RedstoneDeviceManagerBoardTest {
                 }.let { it as BlockData }
         }
 
+        fun materialData(material: Material): BlockData =
+            Proxy
+                .newProxyInstance(
+                    BlockData::class.java.classLoader,
+                    arrayOf(BlockData::class.java),
+                ) { _, method, _ ->
+                    when (method.name) {
+                        "getMaterial" -> material
+                        "clone" -> materialData(material)
+                        "equals" -> false
+                        "hashCode" -> 0
+                        "toString" -> material.key.toString()
+                        else -> null
+                    }
+                }.let { it as BlockData }
+
+        fun dataFromString(data: String): BlockData =
+            when (val material = Material.matchMaterial(data.substringBefore('['))) {
+                Material.REDSTONE_LAMP -> lampData(data.contains("lit=true"))
+                null -> error("unsupported block data $data")
+                else -> materialData(material)
+            }
+
         fun blockAt(
             x: Int,
             y: Int,
@@ -310,7 +353,12 @@ class RedstoneDeviceManagerBoardTest {
                         cell.lit = false
                         null
                     }
-                    "getBlockData" -> lampData(cell.lit)
+                    "getBlockData" ->
+                        when (cell.type) {
+                            Material.REDSTONE_LAMP -> lampData(cell.lit)
+                            Material.AIR -> materialData(Material.AIR)
+                            else -> materialData(cell.type)
+                        }
                     "setBlockData" -> {
                         if (args!!.getOrNull(1) == true) physicsTrue += 1
                         val data = args[0] as BlockData
@@ -383,6 +431,7 @@ class RedstoneDeviceManagerBoardTest {
                 enabled = true,
                 outputs = emptyList(),
                 resolution = resolution,
+                demoBlocks = listOf(SevenSegmentDisplay.frontMarker(LayoutAxis.X_PLUS, 0, 64, 0)),
                 kind = DeviceKind.SEVEN_SEGMENT,
                 lamps = lamps,
             )
@@ -401,10 +450,7 @@ class RedstoneDeviceManagerBoardTest {
                 stateProvider = { runtimeState },
                 logger = Logger.getLogger("test"),
                 books = FakeBooks(),
-                blockDataFactory = { data ->
-                    val lit = data.contains("lit=true")
-                    lampData(lit)
-                },
+                blockDataFactory = { data -> dataFromString(data) },
             )
         val digitsAtStart =
             cn.orzmc.realtime.core.device.TimeDigits

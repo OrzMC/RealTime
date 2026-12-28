@@ -79,33 +79,39 @@ comparator updates without the plugin touching neighbouring blocks.
 
 ## Seven-segment boards
 
-`SevenSegmentDisplay` (in `realtime-core`) defines the geometry and digit patterns; the Paper manager only writes
-`minecraft:redstone_lamp[lit=true|false]`.
+`SevenSegmentDisplay` (in `realtime-core`) defines the geometry and digit patterns; the Paper manager writes each
+segment cell as `minecraft:redstone_lamp[lit=true]` when lit and `minecraft:black_concrete` when dark, plus one
+`minecraft:stone_button[face=wall,facing=...]` front marker.
 
-- Each digit is a 3-wide × 7-tall cell: horizontal segments `A/G/D` are 3 lamps, vertical segments `B/C/E/F` are 2 lamps
-  each → **17 lamps per digit**; digits have one empty column between them. `second` = 6 digits = 102 lamps, 23×7 cells;
-  `minute` = 4 digits = 68 lamps, 15×7 cells.
-- Anchors are bottom-left as the viewer sees it: `x/y/z` is the lowest, left-most lamp; columns grow to the viewer's right,
-  rows grow upward (`y..y+6`), all lamps lie in one vertical plane. `LayoutAxis` is the viewer's facing direction
+- Each digit is a 3-wide × 7-tall cell: horizontal segments `A/G/D` are 3 cells, vertical segments `B/C/E/F` are 2 cells
+  each → **17 cells per digit**; digits have one empty column between them. `minute` (the default) = 4 digits = 68 cells,
+  15×7; `second` = 6 digits = 102 cells, 23×7.
+- Anchors are bottom-left as the viewer sees it: `x/y/z` is the lowest, left-most cell; columns grow to the viewer's right,
+  rows grow upward (`y..y+6`), all cells lie in one vertical plane. `LayoutAxis` is the viewer's facing direction
   (`facing north` → plane `z = anchor.z`, digits grow east +x; `east` → plane `x = anchor.x`, digits grow south +z).
 - Segment table: `0`=A B C D E F, `1`=B C, `2`=A B G E D, `3`=A B G C D, `4`=F G B C, `5`=A F G C D, `6`=A F G E C D,
   `7`=A B C, `8`=all, `9`=A B C D F G.
+- **High contrast**: lit = glowing redstone lamp; dark = black concrete (not an unlit redstone lamp) so daylight digits stay
+  readable. Both are written with `applyPhysics=false` (`setBlockData(..., false)`) so a redstone lamp never recalculates
+  `lit` from absent redstone power on a neighbour update (a physics=true write made almost every lamp go dark on the real
+  server).
+- **Front marker**: `SevenSegmentDisplay.frontMarker` places one wall button in front of the bottom-left cell, facing the
+  viewer (normal points back towards the player). It exists only on the front side, so a free-standing board's front and
+  back are distinguishable. Persisted as the board's `demo:` entry (at most one, non-overlapping with lamps).
 - Persisted records carry `kind: seven-segment` and an explicit `lamps:` list (`digit`, `segment`, `x`, `y`, `z`); validation
   requires every digit 0..digitCount-1 and every segment A..G to be present, with unique positions. A lectern device must
-  not carry lamps and a board must not carry lectern outputs/demo blocks.
-- **On/off**: `off` writes `lit=false` on every lamp but keeps the lamp blocks; `on` resumes. **Cleanup**: retiring a board
-  queues every lamp as a display cleanup entry (`minecraft:redstone_lamp`), cleared by the same cleanup manager (lit state
-  is not compared, only block type).
-- **No neighbour updates**: lamp placement/toggles use `setBlockData(..., false)` (applyPhysics=false). A redstone lamp
-  recalculates `lit` from redstone power on a neighbour change; with physics on, adjacent unwired lamps extinguish each
-  other and the board goes dark (found in real-server acceptance; a regression test asserts no physics=true lamp write).
-- **Module off**: `redstone.enabled: false` (or `general.enabled: false`) never places new lamps into air; existing lamps
-  are settled `lit=false`, so an empty area stays empty and an existing board goes dark.
-- **Folia**: lamps are independent blocks with no redstone propagation, so a board may span chunks/regions; writes are
-  grouped per chunk and dispatched to that chunk's region. Lamps still require their chunk to be loaded; an unloaded
+  not carry lamps and a board must not carry lectern outputs; `demo:` may hold only the front marker.
+- **On/off**: `off` turns every segment cell into black concrete (structure stays visible, marker stays); `on` resumes the
+  lit/dark pattern. **Cleanup**: retiring a board queues every cell as a display cleanup entry
+  (`minecraft:redstone_lamp`) plus the button marker; the cleanup manager accepts `redstone_lamp` **or** `black_concrete`
+  for board cells (and removes board display blocks with physics=false so the button does not pop/drop).
+- **Module off**: `redstone.enabled: false` (or `general.enabled: false`) never places new cells into air; existing cells
+  settle to black concrete and the front marker is removed, so an empty area stays empty.
+- **Folia**: cells are independent blocks with no redstone propagation, so a board may span chunks/regions; writes are
+  grouped per chunk and dispatched to that chunk's region. Cells still require their chunk to be loaded; an unloaded
   chunk is skipped and filled in on `ChunkLoadEvent`.
-- **Foreign blocks**: a lamp position accepts only `air` or `redstone_lamp`; anything else is reported as an invalid output
-  and never overwritten (so build boards onto a cleared wall).
+- **Foreign blocks**: a segment position accepts only `air`, `redstone_lamp` or `black_concrete`; anything else is
+  reported as an invalid output and never overwritten (so build boards onto a cleared wall).
 
 ## Slot order
 
@@ -154,16 +160,17 @@ devices:
 cleanup-jobs: []
 ```
 
-A board entry has `kind: seven-segment`, `outputs: []`, `demo: []` and `lamps:` entries such as
-`{ digit: 0, segment: D, x: 100, y: 65, z: 100 }`. Schema 7 files load and rewrite in place as schema 8; existing lectern
-devices keep their outputs/demo blocks and gain `kind: lectern`/`lamps: []`.
+A board entry has `kind: seven-segment`, `outputs: []` and `lamps:` entries such as
+`{ digit: 0, segment: D, x: 100, y: 65, z: 100 }`, plus one optional front marker in `demo:` such as
+`{ x: 99, y: 65, z: 100, data: "minecraft:stone_button[face=wall,facing=west]" }`. Schema 7 files load and rewrite in place
+as schema 8; existing lectern devices keep their outputs/demo blocks and gain `kind: lectern`/`lamps: []`.
 
 Device IDs must be unique. Slot indexes must cover `0` through `digitCount - 1` exactly once (0–3 for `minute`, 0–5 for `second`). Output coordinates must be unique within a device and across all devices in the same world. World names are used for configuration convenience; changing a world's name requires updating this file.
 
 ## Runtime safety
 
 - The global task runs **every tick** and only compares the wall-clock second with the last one it acted on, so a frame change is picked up on the first tick after it happens (≤ 50 ms at 20 TPS) instead of at an arbitrary phase of a one-second task. The extra runs cost one clock read each; they never iterate devices unless a second actually changed.
-- Frame work is diffed per device: only slots whose desired state changed are dispatched, and the changed slots are grouped **per chunk** (one region task per chunk instead of one per slot — a 24-output device costs two region tasks instead of twenty-four). Minute devices therefore still only touch the world when their minute changes. Seven-segment boards use the same diff-per-lamp scheme: only lamps whose `lit` differs from the last applied frame are written, grouped per chunk; lamps are independent blocks so no cross-region redstone requirement applies.
+- Frame work is diffed per device: only slots whose desired state changed are dispatched, and the changed slots are grouped **per chunk** (one region task per chunk instead of one per slot — a 24-output device costs two region tasks instead of twenty-four). Minute devices therefore still only touch the world when their minute changes. Seven-segment boards use the same diff-per-cell scheme: lit segments become `redstone_lamp[lit=true]`, dark segments become `black_concrete`, and only cells whose desired state differs from the last applied frame are written, grouped per chunk; cells are independent blocks so no cross-region redstone requirement applies.
 - Every 30 s a full re-check walks all slots of every device so player edits, invalid blocks and missed writes are still detected, without paying that cost every second.
 - Block writes use physics, which is what notifies and powers the surrounding redstone network. Downstream redstone (repeaters, pistons, mechanical displays) adds its own tick delays, so a physical display always lags the plugin by a few ticks.
 - A slot containing anything other than air or a lectern/plugin book (or, for a board, anything other than air/redstone lamp) is left untouched and counted as an invalid output, so player builds are never overwritten. Because writes are diffed, such a slot is reported on the next change of its bit/lamp or on the 30 s full re-check.
@@ -198,7 +205,8 @@ exempt). `board` computes all 102/68 lamp coordinates in core and stores them ex
 they have no lectern slots.
 
 The command never reads or writes blocks directly. `create`/`board` store the resolved layout and the manager builds it through
-the owning region on the next forced refresh; `place` additionally asks `DevicePlacement.placeSlotNow` for that one slot,
+the owning region on the next forced refresh; `/rtime board` without a name gets the first free `board-N`, and without a
+resolution defaults to `minute`; `place` additionally asks `DevicePlacement.placeSlotNow` for that one slot,
 so the lectern appears immediately instead of on the next tick of a running clock. Every create/toggle/place/remove is
 logged with the actor, clock UUID and coordinates.
 
@@ -206,4 +214,4 @@ User-facing usage (commands, permissions, wiring, cleanup queue) lives in [the u
 
 ## Output diagnostics
 
-Use `/rtime status` to inspect aggregate counters without querying world state from the command thread. The snapshot reports configured/enabled devices and output points, dispatched output checks, unloaded-chunk skips, stale scheduled updates, invalid output blocks, actual output changes (power / page / lamp lit), unchanged outputs, and caught write failures. Once an analog device has written something, the status output also reports lectern placements and book installs/removals, and a `create`/`demo` build reports the display blocks it placed (and removed again when disabled or retired). When boards are configured it also reports `configuredBoards`/`configuredLamps` (`灯牌：N 台 · 红石灯：K 盏`); lamp placements and lit toggles are counted in the same output checks/power changes counters. Counters are process-lifetime totals; configured counts reflect the current runtime snapshot. Because writes are diffed and batched, `输出检查` counts slots that were actually dispatched (changed slots plus the 30 s full re-check), not a per-second poll of every slot. Diagnostics never load chunks and do not change output behavior.
+Use `/rtime status` to inspect aggregate counters without querying world state from the command thread. The snapshot reports configured/enabled devices and output points, dispatched output checks, unloaded-chunk skips, stale scheduled updates, invalid output blocks, actual output changes (power / page / segment), unchanged outputs, and caught write failures. Once an analog device has written something, the status output also reports lectern placements and book installs/removals, and a `create`/`demo` build reports the display blocks it placed (and removed again when disabled or retired). When boards are configured it also reports `configuredBoards`/`configuredLamps` (`灯牌：N 台 · 段位：K 个`); cell placements and lit/dark toggles are counted in the same output checks/power changes counters, while the front marker counts as a demo block. Counters are process-lifetime totals; configured counts reflect the current runtime snapshot. Because writes are diffed and batched, `输出检查` counts slots that were actually dispatched (changed slots plus the 30 s full re-check), not a per-second poll of every slot. Diagnostics never load chunks and do not change output behavior.

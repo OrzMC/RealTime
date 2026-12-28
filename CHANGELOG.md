@@ -6,12 +6,20 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ### 新增
 
-- **直驱七段红石灯牌 `/rtime board`**：`/rtime board <名字> [second|minute] [at x y z] [facing north|south|east|west]`
-  一条命令建出**插件直接驱动**的七段红石灯牌（红石灯七段，不经过讲台/比较器译码）：`second` 6 位 102 盏灯（23×7）、
-  `minute` 4 位 68 盏灯（15×7），显示与讲台信号等价的时间，不含日期。锚点是灯牌左下角，向右上展开；`off` 熄灭但保留灯体，
-  `on` 恢复，`remove` 进清理队列拆除；灯位计入区域/数量/位置冲突，碰到别人方块不覆盖并报非法方块。
-- 直接驱灯按区块 diff-only 写入，未加载区块跳过并在区块加载后补写；Folia 上灯是独立方块，可跨 region。
-- 状态输出新增 `灯牌：N 台 · 红石灯：K 盏`；`/rtime help board` 与补全已支持。
+- **直驱七段灯牌 `/rtime board`**：最简只需 `/rtime board`（自动起名 `board-1`、`board-2`…，默认 `minute`，按准星/朝向就位）；
+  完整写法 `/rtime board [名字] [second|minute] [at x y z] [facing north|south|east|west]`。灯牌用 3×7 七段格子直接显示与讲台信号
+  等价的时间（不含日期）：**亮段 = 点亮的红石灯，暗段 = 黑色混凝土**（白天对比度更高）；正面左下角有一个仅正面可见的
+  **石块按钮**作为朝向标记；`minute` 4 位 68 段（15×7），`second` 6 位 102 段（23×7）。锚点是灯牌左下角，向右上展开；
+  `off` 全部段位变黑（保留段位与按钮），`on` 恢复，`remove` 进清理队列拆除全部段位与按钮；灯位计入区域/数量/位置冲突，
+  碰到别人方块不覆盖并报非法方块。
+- 直接驱灯按区块 diff-only 写入（`applyPhysics=false`，避免红石灯邻居更新把灯熄灭），未加载区块跳过并在区块加载后补写；
+  Folia 上段位是独立方块，可跨 region；正面按钮计为展示方块。
+- 状态输出新增 `灯牌：N 台 · 段位：K 个`；`/rtime help board` 与补全已支持（名字可省略，默认 `minute`）。
+
+### 修复
+
+- 白天/强光下七段灯牌对比度低、正反面难区分：暗段改用黑色混凝土，并在正面左下角增加仅正面的石块按钮朝向标记；
+  灯牌/段位写入全部关闭物理更新，避免红石灯被邻接更新按“无红石信号”重算熄灭。
 
 ### 升级须知
 
