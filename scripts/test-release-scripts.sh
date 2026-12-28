@@ -112,4 +112,16 @@ expect_failure_output "paper and folia" bash "$FIXTURE/scripts/distribution-chec
 replace_in_place '/\/rtime board/d' "$FIXTURE/docs/operations/platform-listings.md"
 expect_failure_output "missing command verb(s): board" bash "$FIXTURE/scripts/distribution-check.sh"
 
+# Media helpers: --help works, publish dry-run needs no network/gh, and v* tags
+# are rejected so a media upload can never trigger release.yml.
+bash "$SCRIPT_DIR/prepare-media.sh" --help >/dev/null
+mkdir -p "$TEMP_DIR/media"
+printf 'x' > "$TEMP_DIR/media/realtime-board.webp"
+printf 'y' > "$TEMP_DIR/media/realtime-demo.mp4"
+MEDIA_DRY="$(bash "$SCRIPT_DIR/publish-media.sh" --dry-run media-v2 "$TEMP_DIR/media")"
+grep -Fq -- "dry run: would publish media-v2" <<< "$MEDIA_DRY"
+grep -Fq -- "https://github.com/OrzMC/RealTime/releases/download/media-v2/realtime-board.webp" <<< "$MEDIA_DRY"
+expect_failure_output "media tag must look like media-v1 / media-v2" \
+  bash "$SCRIPT_DIR/publish-media.sh" --dry-run v2.0.0 "$TEMP_DIR/media"
+
 echo "Distribution check tests passed."

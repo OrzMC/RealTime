@@ -14,6 +14,9 @@ The scripts keep the platform differences in `scripts/_common.sh` instead of ass
   and the Modrinth payload preview is printed by the script itself.
 - **In-place edits**: no `sed -i` (GNU and BSD disagree on it); a temp file is used instead.
 - `curl` is only needed for `--remote` checks and the smoke scripts; Docker only for the smoke scripts.
+- `ffmpeg`/`ffprobe` + `gh` are only needed for the README/platform preview media workflow
+  (`scripts/prepare-media.sh`, `scripts/publish-media.sh`); see [`docs/operations/media.md`](../operations/media.md).
+  OrzTinyPNG is optional for checking/stripping screenshot metadata before converting to WebP.
 
 ## Bootstrap
 

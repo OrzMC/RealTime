@@ -6,6 +6,45 @@
 > [`media-v1`](https://github.com/OrzMC/RealTime/releases/tag/media-v1)（pre-release）。
 > 文档和平台长描述只引用稳定的 release asset URL，保持仓库轻量。
 
+## 快速流程（下次制作 / 更新一次跑完）
+
+1. 把新原始素材放到仓库外的临时目录（例如 `/tmp/rt-media-out/raw/`）；文件名会决定输出名：
+   `realtime_board.png` → `realtime-board.webp`，`realtime-demo.mov` → `realtime-demo.mp4`。
+2. 可选（若本机有 OrzTinyPNG）：先做元数据/AI 溯源检查与清理，原始 PNG 无元数据时直接跳过。
+3. 一条命令完成压缩 + 校验和：
+
+   ```bash
+   ./scripts/prepare-media.sh /tmp/rt-media-out \
+     /tmp/raw/realtime_board.png /tmp/raw/redstone_sign.png /tmp/raw/realtime-demo.mov
+   # 默认：截图全尺寸 WebP q82；视频 H.264 CRF20、≤1600w、60fps、faststart；静音音轨自动去掉
+   # 需要更高质量：MEDIA_VIDEO_CRF=18 ./scripts/prepare-media.sh ...
+   # 需要缩小截图：MEDIA_IMAGE_MAX_WIDTH=1280 ./scripts/prepare-media.sh ...
+   ```
+
+   输出目录会生成三个衍生文件 + `SHA256SUMS`；脚本用 `ffmpeg` 与 `ffprobe`，不依赖 TinyPNG API key。
+4. 抽一帧/打开视频确认清晰度（字幕、聊天、灯牌数字可读）：
+   `ffmpeg -ss 2 -i /tmp/rt-media-out/realtime-demo.mp4 -frames:v 1 /tmp/check.png`
+5. 先 dry-run 再发布新版本媒体（**不要复用旧 tag**，更新就递增 `media-vN`）：
+
+   ```bash
+   ./scripts/publish-media.sh --dry-run media-v2 /tmp/rt-media-out
+   ./scripts/publish-media.sh media-v2 /tmp/rt-media-out
+   ```
+
+   脚本强制 tag 形如 `media-vN`（不以 `v` 开头，不触发 `release.yml`）、标记 pre-release、拒绝重复 release，
+   发布后验证 `/releases/latest` 仍为 `v*` 且每个资产 URL 返回 200。
+6. 在 3 个文案位置把旧 `media-v1` URL 改为 `media-v2`：`README.md`、`docs/usage.md`、`docs/operations/platform-listings.md`；
+   同步更新本文件的素材表/哈希。
+7. 推送平台文案并审计：
+
+   ```bash
+   HANGAR_API_TOKEN=... MODRINTH_TOKEN=... scripts/platform-sync.sh
+   MODRINTH_TOKEN=... scripts/platform-audit.sh --version <当前版本>
+   ```
+
+   `platform-sync.sh` 会更新 Hangar 主页与 Modrinth 长描述（平台正文的**视频链接必须指向 `releases/tag/media-vN` 页面**，
+   不能放 `/releases/download/` 非图片直链；截图 `![](asset-url)` 可以直接用）。
+
 ## 当前素材
 
 | 文件 | 用途 | 尺寸 / 规格 | 大小 | sha256 |
@@ -65,13 +104,16 @@
 - `release.yml` 只在 `v*` tag 触发，所以 `media-v1` 不会启动插件发布流程；
 - 标为 pre-release，避免抢占 `/releases/latest`（`/rtime update` 的 GitHub fallback 仍取 `v0.13.0` 这类正式版）。
 
-上传命令（示例）：
+上传命令（脚本封装了下方手动命令；`--dry-run` 可预览）：
 
 ```bash
-gh release create media-v1 --target main --prerelease \
-  --title "RealTime media assets (v1)" \
-  --notes-file media-notes.md \
-  realtime-board.webp redstone-sign.webp realtime-demo.mp4
+./scripts/prepare-media.sh /tmp/rt-media-out <raw files...>
+./scripts/publish-media.sh --dry-run media-v2 /tmp/rt-media-out
+./scripts/publish-media.sh media-v2 /tmp/rt-media-out
+# 仅当需要手工发布时才用：
+# gh release create media-v1 --target main --prerelease \
+#   --title "RealTime media assets (v1)" --notes-file media-notes.md \
+#   realtime-board.webp redstone-sign.webp realtime-demo.mp4
 ```
 
 更新素材时创建 **`media-v2`**（同样 `--prerelease` + 非 `v*` 前缀），上传新文件后把

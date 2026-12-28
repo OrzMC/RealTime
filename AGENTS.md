@@ -15,7 +15,8 @@ This is the authoritative project instruction file for all coding agents. Read i
 
 Read README.md, docs/architecture/overview.md, docs/development/setup.md, docs/development/workflow.md (the iteration
 process: branch names, gates, PR shape, definition of done), docs/development/redstone-devices.md (for anything touching
-outputs, devices or commands), tasks/roadmap.md, the relevant task contract, and the ADRs before implementation.
+outputs, devices or commands), docs/operations/media.md (for README/platform screenshots and demo videos), tasks/roadmap.md,
+the relevant task contract, and the ADRs before implementation.
 
 ## Architecture boundaries
 
