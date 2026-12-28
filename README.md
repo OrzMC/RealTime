@@ -15,6 +15,18 @@
 > a flat command surface. Versioned persistence (schema v8), diagnostics, crash-safe deferred cleanup and
 > cleanup-queue operator controls included.
 
+## Preview
+
+![Seven-segment redstone-lamp board showing 16:03:58](https://github.com/OrzMC/RealTime/releases/download/media-v1/realtime-board.webp)
+
+*Direct-driven seven-segment lamp board (`/rtime board`) — `HH:MM:SS` with blinking colons, redstone-lamp digits and a black-concrete backing panel with border.*
+
+![Six-lectern comparator signal clock](https://github.com/OrzMC/RealTime/releases/download/media-v1/redstone-sign.webp)
+
+*Lectern signal clock (`/rtime create`) — one lectern per digit; a comparator reads `digit + 1`.*
+
+▶ **[Watch the 11-second demo (MP4)](https://github.com/OrzMC/RealTime/releases/download/media-v1/realtime-demo.mp4)** — the board ticking live in Minecraft 26.3.
+
 ## Goals
 
 - Provide one timezone-aware real-world time service; default timezone: `Asia/Shanghai`.

@@ -30,6 +30,18 @@ day/night drift, no manual resetting.
 
 Built in Kotlin (JDK 25, Paper API 26.3 line), MIT licensed. Every block write is region-scheduled, so it is Folia-safe.
 
+## Preview
+
+![Seven-segment redstone-lamp board showing 16:03:58](https://github.com/OrzMC/RealTime/releases/download/media-v1/realtime-board.webp)
+
+*Direct-driven seven-segment lamp board (`/rtime board`) — `HH:MM:SS` with blinking colons, redstone-lamp digits and a black-concrete backing panel with border.*
+
+![Six-lectern comparator signal clock](https://github.com/OrzMC/RealTime/releases/download/media-v1/redstone-sign.webp)
+
+*Lectern signal clock (`/rtime create`) — one lectern per digit; a comparator reads `digit + 1`.*
+
+▶ **[Watch the 11-second demo (MP4)](https://github.com/OrzMC/RealTime/releases/tag/media-v1)** — the board ticking live in Minecraft 26.3 (video in the `media-v1` release assets).
+
 ## Two ways to show the time
 
 - **Lectern signal clocks** (`/rtime create`): one lectern per digit, holding a 15-page book. A comparator reads
@@ -118,6 +130,7 @@ Full command reference, permissions, wiring, cleanup queue, Folia notes and FAQ:
 > - Hangar 只有 `PAPER` 平台标签，Folia 支持体现在 `plugin.yml` 的 `folia-supported: true` 和描述里，不要找 Folia 平台标签。
 > - Modrinth 的简介字段名是 `description`（传 `summary` 会被静默忽略）；审核中的项目偶尔会保留旧文案，所以推送后必须读回逐字核对，不一致即失败。
 > - **状态也属于对齐的一部分**：`platform-audit.sh` 允许 Modrinth 项目为 `approved` 或 `processing`（`requested_status=approved`，即正常审核中；审核期间上传版本照常成功）。`approved` 时校验最新版本等于期望版本（Release 类型、`paper`+`folia`、`26.3`、文件大小/哈希与 GitHub Release 一致）；`processing` 时版本列表对令牌仍可能 404，审计以 info 跳过版本校验并提示审核通过后再复核；`rejected` / `withheld` / `draft` 会失败。Hangar 最新版本必须是期望版本、Release 频道、`26.3`、sha256 与 GitHub Release 一致、版本描述非空。
+> - **预览媒体不存入 git**：正文与 README 引用的 2 张 WebP 和 11.5 秒 MP4 托管在 GitHub Release `media-v1`（pre-release；tag 不以 `v` 开头，不触发发布工作流）。维护/更新方式见 [`media.md`](media.md)；Modrinth 项目 Gallery 需在网页手动上传图片。
 
 ## 同步与审计（统一入口）
 

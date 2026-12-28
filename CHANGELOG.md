@@ -4,6 +4,11 @@ All notable changes to RealTime are documented here. Release automation requires
 
 ## [Unreleased]
 
+### 文档
+
+- **效果预览**：README、`docs/usage.md` 与 Hangar/Modrinth 平台长描述顶部加入七段灯牌、讲台信号钟截图及 11.5 秒演示视频链接；媒体托管在 GitHub Release `media-v1`（2 张 WebP 约 310 KB + MP4 1.1 MB），不提交二进制到 git；维护方式见 `docs/operations/media.md`。
+- **可复用媒体工作流**：新增 `scripts/prepare-media.sh`（截图→全尺寸 WebP / 视频→H.264 CRF20 清晰度设置 + 静音音轨检测 + `SHA256SUMS`）与 `scripts/publish-media.sh`（`media-vN` pre-release 上传、防 `v*` 误触发、校验 `/releases/latest` 与资产 HTTP 200，支持 `--dry-run`）；流程沉淀在 `docs/operations/media.md` 并在 `AGENTS.md`/`docs/development/setup.md` 登记入口。
+
 ## [0.13.0]
 
 ### 升级须知
