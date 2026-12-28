@@ -34,7 +34,7 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 | PR28 | Unified platform listing copy (single source), sync and blocking audit gate | Complete — [#109](https://github.com/OrzMC/RealTime/pull/109) (`effaaec`), [contract](completed/PR28-unified-platform-listings.md) | PR27, PR7 |
 | PR29 | Project icon refresh (SVG and PNG) | Complete — [#111](https://github.com/OrzMC/RealTime/pull/111) (`c9d8825`), [contract](completed/PR29-icon-refresh.md) | — |
 | PR30 | Top-level `/rtime` tab completion lists fixed verbs only | Complete — [#112](https://github.com/OrzMC/RealTime/pull/112) (`7be3e3a`), [contract](completed/PR30-top-level-completion-verbs.md) | — |
-| PR31 | Allow Modrinth under-review (processing) projects in the platform audit | In progress — [contract](PR31-modrinth-under-review-audit.md) | PR28 |
+| PR31 | Allow Modrinth under-review (processing) projects in the platform audit | Complete — [#114](https://github.com/OrzMC/RealTime/pull/114) (`295ecc9`), [contract](completed/PR31-modrinth-under-review-audit.md) | PR28 |
 
 ## Milestones
 
@@ -46,5 +46,5 @@ This is a plan, not a claim of implementation. Update statuses only with evidenc
 - M6: crash-safe deferred cleanup and safe device retirement.
 - M7: lectern output (one per digit), in-game authoring with split permissions, `manual` per-slot builds.
 
-Every stage above is merged and included in `v0.2.0` … `v0.12.0` (released 2026-11-26/12-28); `main` is on `0.13.0-SNAPSHOT`.
+Every stage above is merged and included in `v0.2.0` … `v0.13.0` (released 2026-11-26/12-28); `main` is on `0.14.0-SNAPSHOT`.
 Split new work into small PRs with explicit acceptance criteria.

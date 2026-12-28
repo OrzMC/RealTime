@@ -220,7 +220,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: $MODRINTH_TOKEN" \
 - 本地也可以直接同步：`HANGAR_API_TOKEN=... MODRINTH_TOKEN=... scripts/platform-sync.sh`，然后执行审计：
 
   ```bash
-  MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.12.0
+  MODRINTH_TOKEN=... scripts/platform-audit.sh --version 0.13.0
   ```
 
   （Hangar 审计不需要令牌；Modrinth 审计必须带 `MODRINTH_TOKEN` 才能看到审核中项目状态与版本列表。）
