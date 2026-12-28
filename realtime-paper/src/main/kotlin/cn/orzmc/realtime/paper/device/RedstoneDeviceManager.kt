@@ -86,6 +86,7 @@ class RedstoneDeviceManager(
     private var lastFullCheckEpoch: Long? = null
     private val lastWritten = ConcurrentHashMap<UUID, WrittenFrame>()
     private val lastLampStates = ConcurrentHashMap<UUID, Array<Boolean?>>()
+    private val lastPixelStates = ConcurrentHashMap<UUID, Array<Boolean?>>()
     private val lastColonStates = ConcurrentHashMap<UUID, Array<Boolean?>>()
     private val demoState = ConcurrentHashMap<UUID, Boolean>()
 
@@ -135,6 +136,7 @@ class RedstoneDeviceManager(
             lastFullCheckEpoch = null
             lastWritten.clear()
             lastLampStates.clear()
+            lastPixelStates.clear()
             lastColonStates.clear()
             demoState.clear()
             refreshCurrentFrame(force = true)
@@ -199,6 +201,23 @@ class RedstoneDeviceManager(
                 if (indexes.isNotEmpty()) recordLampStates(device, desired, indexes)
                 if (colonIndexes.isNotEmpty()) recordColonStates(device, desiredColons, colonIndexes)
             }
+        state.devices
+            .asSequence()
+            .filter { it.worldName == world.name && it.pixels.isNotEmpty() }
+            .forEach { device ->
+                val desired = state.boardPixelStates(device, frame)
+                val indexes =
+                    device.pixels
+                        .withIndex()
+                        .filter { (_, pixel) -> pixel.x shr 4 == chunk.x && pixel.z shr 4 == chunk.z }
+                        .map { (index, _) -> index }
+                if (indexes.isEmpty()) return@forEach
+                val placeMissing = state.configuration.generalEnabled && state.redstoneConfiguration.enabled
+                indexes.forEach { index ->
+                    applyDisplayLamp(world, device, device.pixels[index], desired[index], placeMissing)
+                }
+                recordPixelStates(device, desired, indexes)
+            }
     }
 
     private fun colonPhase(epochMillis: Long): Boolean = Math.floorDiv(epochMillis, 500L) % 2L == 0L
@@ -228,6 +247,7 @@ class RedstoneDeviceManager(
         if (force || fullCheckDue) {
             lastWritten.clear()
             lastLampStates.clear()
+            lastPixelStates.clear()
             lastColonStates.clear()
         }
         val resolutions =
@@ -238,6 +258,7 @@ class RedstoneDeviceManager(
         val frame = TimeDigits.of(snapshot.zonedDateTime.toLocalTime())
         scheduleOutputs(state, frame, resolutions, includeDisabled = force)
         scheduleDisplayLamps(state, frame, resolutions, includeDisabled = force)
+        scheduleDisplayPixels(state, frame, resolutions, includeDisabled = force)
         scheduleDisplayColons(state, colonVisible, includeDisabled = force)
         if (force || fullCheckDue) scheduleDemoBlocks(state, includeDisabled = force)
     }
@@ -500,6 +521,121 @@ class RedstoneDeviceManager(
         indexes: List<Int>,
     ) {
         lastLampStates.compute(device.id) { _, previous ->
+            val updated =
+                if (previous == null || previous.size != desired.size) {
+                    arrayOfNulls<Boolean>(desired.size)
+                } else {
+                    previous.copyOf()
+                }
+            indexes.forEach { index -> updated[index] = desired[index] }
+            updated
+        }
+    }
+
+    /** Desired state of every pixel cell on a seven-segment board. */
+    private fun RuntimeState.boardPixelStates(
+        device: RedstoneDevice,
+        frame: TimeDigits,
+    ): BooleanArray {
+        val off = !configuration.generalEnabled || !redstoneConfiguration.enabled || !device.enabled
+        if (off) return BooleanArray(device.pixels.size) { false }
+        val digits = frame.values(device.resolution)
+        return BooleanArray(device.pixels.size) { index ->
+            val pixel = device.pixels[index]
+            SevenSegmentDisplay.isPixelLit(digits[pixel.digit], pixel.row, pixel.column)
+        }
+    }
+
+    private fun scheduleDisplayPixels(
+        state: RuntimeState,
+        frame: TimeDigits,
+        resolutions: Set<OutputResolution>,
+        includeDisabled: Boolean,
+    ) {
+        state.devices
+            .asSequence()
+            .filter { it.pixels.isNotEmpty() && it.resolution in resolutions }
+            .filter { includeDisabled || it.enabled }
+            .forEach { device -> scheduleDevicePixels(state, frame, device) }
+    }
+
+    private fun scheduleDevicePixels(
+        state: RuntimeState,
+        frame: TimeDigits,
+        device: RedstoneDevice,
+    ) {
+        val desired = state.boardPixelStates(device, frame)
+        val previous = lastPixelStates[device.id]
+        val changedIndexes =
+            if (previous == null || previous.size != desired.size) {
+                device.pixels.indices.toList()
+            } else {
+                desired.indices.filter { index -> previous[index] != desired[index] }
+            }
+        if (changedIndexes.isEmpty()) return
+        val world =
+            server.getWorld(device.worldName)
+                ?: run {
+                    if (warnedWorlds.add(device.worldName)) {
+                        logger.warning(
+                            "RealTime board '${device.name}' references an unloaded or missing world " +
+                                device.worldName + ".",
+                        )
+                    }
+                    return
+                }
+        changedIndexes
+            .groupBy { index ->
+                val pixel = device.pixels[index]
+                (pixel.x shr 4) to (pixel.z shr 4)
+            }.forEach { (chunk, indexes) ->
+                val anchor = device.pixels[indexes.first()]
+                val location = Location(world, anchor.x.toDouble(), anchor.y.toDouble(), anchor.z.toDouble())
+                scheduler.runRegion(location) { target ->
+                    val targetWorld = target.world ?: return@runRegion
+                    if (!targetWorld.isChunkLoaded(chunk.first, chunk.second)) {
+                        unloadedChunkSkips.addAndGet(indexes.size.toLong())
+                        return@runRegion
+                    }
+                    val currentState = stateProvider()
+                    val currentDevice = currentState.devices.firstOrNull { it.id == device.id }
+                    if (
+                        currentDevice == null ||
+                        currentDevice.pixels.size != device.pixels.size ||
+                        indexes.any { index -> currentDevice.pixels[index] != device.pixels[index] }
+                    ) {
+                        staleOutputUpdates.addAndGet(indexes.size.toLong())
+                        return@runRegion
+                    }
+                    val effective =
+                        if (currentState === state) {
+                            desired
+                        } else {
+                            currentState.boardPixelStates(
+                                currentDevice,
+                                TimeDigits.of(currentState.timeService.now().toLocalTime()),
+                            )
+                        }
+                    indexes.forEach { index ->
+                        applyDisplayLamp(
+                            targetWorld,
+                            currentDevice,
+                            currentDevice.pixels[index],
+                            effective[index],
+                            placeMissing = currentState.configuration.generalEnabled && currentState.redstoneConfiguration.enabled,
+                        )
+                    }
+                    recordPixelStates(currentDevice, effective, indexes)
+                }
+            }
+    }
+
+    private fun recordPixelStates(
+        device: RedstoneDevice,
+        desired: BooleanArray,
+        indexes: List<Int>,
+    ) {
+        lastPixelStates.compute(device.id) { _, previous ->
             val updated =
                 if (previous == null || previous.size != desired.size) {
                     arrayOfNulls<Boolean>(desired.size)

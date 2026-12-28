@@ -6,6 +6,7 @@ import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
 import cn.orzmc.realtime.core.device.DisplayColon
 import cn.orzmc.realtime.core.device.DisplayLamp
+import cn.orzmc.realtime.core.device.DisplayPixel
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
 import cn.orzmc.realtime.core.device.SevenSegment
@@ -114,6 +115,17 @@ class YamlDeviceRepository(
                                 "x" to colon.x,
                                 "y" to colon.y,
                                 "z" to colon.z,
+                            )
+                        },
+                    "pixels" to
+                        device.pixels.map { pixel ->
+                            linkedMapOf(
+                                "digit" to pixel.digit,
+                                "row" to pixel.row,
+                                "column" to pixel.column,
+                                "x" to pixel.x,
+                                "y" to pixel.y,
+                                "z" to pixel.z,
                             )
                         },
                     "demo" to
@@ -256,7 +268,8 @@ class YamlDeviceRepository(
                     Position(device.worldName, output.x, output.y, output.z)
                 } + device.demoBlocks.map { block -> Position(device.worldName, block.x, block.y, block.z) } +
                     device.lamps.map { lamp -> Position(device.worldName, lamp.x, lamp.y, lamp.z) } +
-                    device.colons.map { colon -> Position(device.worldName, colon.x, colon.y, colon.z) }
+                    device.colons.map { colon -> Position(device.worldName, colon.x, colon.y, colon.z) } +
+                    device.pixels.map { pixel -> Position(device.worldName, pixel.x, pixel.y, pixel.z) }
             }
         if (activePositions.toSet().size != activePositions.size) {
             throw DeviceRepositoryException("$context: output block positions must be unique across devices")
@@ -316,8 +329,9 @@ class YamlDeviceRepository(
         val demoBlocks = parseDemoBlocks(raw, context)
         val lamps = parseLamps(raw, context)
         val colons = parseColons(raw, context)
+        val pixels = parsePixels(raw, context)
         return try {
-            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks, kind, lamps, colons)
+            RedstoneDevice(id, name, worldName, enabled, outputs, resolution, demoBlocks, kind, lamps, colons, pixels)
         } catch (exception: IllegalArgumentException) {
             throw DeviceRepositoryException("$context is invalid: ${exception.message}", exception)
         }
@@ -530,6 +544,36 @@ class YamlDeviceRepository(
                 )
             } catch (exception: IllegalArgumentException) {
                 throw DeviceRepositoryException("$colonContext is invalid: ${exception.message}", exception)
+            }
+        }
+    }
+
+    private fun parsePixels(
+        raw: Map<*, *>,
+        context: String,
+    ): List<DisplayPixel> {
+        val values =
+            when (val pixels = raw["pixels"]) {
+                null -> return emptyList()
+                is List<*> -> pixels
+                else -> throw DeviceRepositoryException("$context.pixels must be a list")
+            }
+        return values.mapIndexed { index, value ->
+            val pixel =
+                value as? Map<*, *>
+                    ?: throw DeviceRepositoryException("$context.pixels[$index] must be a map")
+            val pixelContext = "$context.pixels[$index]"
+            try {
+                DisplayPixel(
+                    digit = requiredInt(pixel, "digit", pixelContext),
+                    row = requiredInt(pixel, "row", pixelContext),
+                    column = requiredInt(pixel, "column", pixelContext),
+                    x = requiredInt(pixel, "x", pixelContext),
+                    y = requiredInt(pixel, "y", pixelContext),
+                    z = requiredInt(pixel, "z", pixelContext),
+                )
+            } catch (exception: IllegalArgumentException) {
+                throw DeviceRepositoryException("$pixelContext is invalid: ${exception.message}", exception)
             }
         }
     }

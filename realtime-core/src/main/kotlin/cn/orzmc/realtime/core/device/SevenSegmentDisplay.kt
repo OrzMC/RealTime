@@ -54,6 +54,23 @@ data class DisplayColon(
 ) : DisplayCell
 
 /**
+ * One pixel of the 3×7 glyph matrix of a digit.
+ *
+ * New boards use a full 3×7 pixel grid (21 cells per digit) with bitmap glyphs so
+ * strokes connect cleanly (0 keeps a continuous border, 1 spans the full height,
+ * 4/7 keep a full-height right column). Legacy segment-cell devices remain
+ * loadable and keep their old rendering until recreated.
+ */
+data class DisplayPixel(
+    val digit: Int,
+    val row: Int,
+    val column: Int,
+    override val x: Int,
+    override val y: Int,
+    override val z: Int,
+) : DisplayCell
+
+/**
  * Geometry and digit patterns of the direct-driven seven-segment display.
  *
  * Each digit is a classic 3-wide × 7-tall seven-segment cell (3-block horizontal
@@ -98,7 +115,30 @@ object SevenSegmentDisplay {
     const val INACTIVE_DATA: String = "minecraft:black_concrete"
 
     /** Aesthetic dark backing material placed one block behind the cell plane. */
-    const val BACKING_DATA: String = "minecraft:deepslate_tiles"
+    const val BACKING_DATA: String = "minecraft:black_concrete"
+
+    /** Cells in one digit's full 3×7 pixel glyph matrix. */
+    const val PIXELS_PER_DIGIT: Int = 21
+
+    /**
+     * 3×7 pixel glyphs (rows top→bottom, `1` = lit). Designed for connected strokes:
+     * 0 has a continuous border with only the middle centre dark; 1 is a full-height
+     * right stroke; 4 and 7 keep a full-height right column so they never look
+     * smaller or broken. Every digit uses the same 3×7 height.
+     */
+    private val DIGIT_BITMAPS: Map<Int, List<String>> =
+        mapOf(
+            0 to listOf("111", "101", "101", "101", "101", "101", "111"),
+            1 to listOf("001", "001", "001", "001", "001", "001", "001"),
+            2 to listOf("111", "001", "001", "111", "100", "100", "111"),
+            3 to listOf("111", "001", "001", "111", "001", "001", "111"),
+            4 to listOf("101", "101", "101", "111", "001", "001", "001"),
+            5 to listOf("111", "100", "100", "111", "001", "001", "111"),
+            6 to listOf("111", "100", "100", "111", "101", "101", "111"),
+            7 to listOf("111", "001", "001", "001", "001", "001", "001"),
+            8 to listOf("111", "111", "111", "111", "111", "111", "111"),
+            9 to listOf("111", "101", "101", "111", "001", "001", "111"),
+        )
 
     /** Materials an existing segment cell may have before the plugin owns it. */
     val SEGMENT_MATERIALS: Set<String> = setOf("minecraft:redstone_lamp", "minecraft:black_concrete")
@@ -167,6 +207,16 @@ object SevenSegmentDisplay {
         require(DIGIT_SEGMENTS.keys == (0..9).toSet()) {
             "Every decimal digit must define its lit segments"
         }
+        require(DIGIT_BITMAPS.keys == (0..9).toSet()) {
+            "Every decimal digit must define a 3×7 pixel glyph"
+        }
+        require(
+            DIGIT_BITMAPS.values.all { rows ->
+                rows.size == DIGIT_HEIGHT && rows.all { it.length == DIGIT_WIDTH }
+            },
+        ) {
+            "Pixel glyphs must be exactly 3×7"
+        }
     }
 
     /** Grid cells `(column, rowFromTop)` occupied by [segment]. */
@@ -183,6 +233,50 @@ object SevenSegmentDisplay {
         digit: Int,
         segment: SevenSegment,
     ): Boolean = segment in litSegments(digit)
+
+    /** True when pixel ([row], [column]) is lit for [digit] in the 3×7 glyph. */
+    fun isPixelLit(
+        digit: Int,
+        row: Int,
+        column: Int,
+    ): Boolean {
+        require(digit in 0..9) { "digit must be between 0 and 9" }
+        require(row in 0 until DIGIT_HEIGHT) { "row must be between 0 and ${DIGIT_HEIGHT - 1}" }
+        require(column in 0 until DIGIT_WIDTH) { "column must be between 0 and ${DIGIT_WIDTH - 1}" }
+        return DIGIT_BITMAPS.getValue(digit)[row][column] == '1'
+    }
+
+    /** Full 3×7 pixel cells of a complete display for [resolution]. */
+    fun pixels(
+        resolution: OutputResolution,
+        axis: LayoutAxis,
+        originX: Int,
+        originY: Int,
+        originZ: Int,
+    ): List<DisplayPixel> {
+        val step = horizontalStep(axis)
+        return buildList {
+            for (digit in 0 until resolution.digitCount) {
+                val leftColumn = digitStartColumn(digit)
+                for (row in 0 until DIGIT_HEIGHT) {
+                    for (column in 0 until DIGIT_WIDTH) {
+                        val offset = leftColumn + column
+                        val height = DIGIT_HEIGHT - 1 - row
+                        add(
+                            DisplayPixel(
+                                digit = digit,
+                                row = row,
+                                column = column,
+                                x = originX + offset * step.first,
+                                y = originY + height,
+                                z = originZ + offset * step.second,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     /** Width of a complete display in blocks (digits, gaps and colon zones). */
     fun width(resolution: OutputResolution): Int {
@@ -201,6 +295,12 @@ object SevenSegmentDisplay {
 
     /** All dynamic cells of a display: segment cells + colon dots. */
     fun segmentCount(resolution: OutputResolution): Int = lampCount(resolution) + colonCount(resolution)
+
+    /** Pixel cells of a complete 3×7 bitmap display (21 per digit). */
+    fun pixelCount(resolution: OutputResolution): Int = resolution.digitCount * PIXELS_PER_DIGIT
+
+    /** All dynamic cells of a modern pixel display: pixels + colon dots. */
+    fun pixelSegmentCount(resolution: OutputResolution): Int = pixelCount(resolution) + colonCount(resolution)
 
     /** First column (0-based) of [digit] inside the resolved layout. */
     fun digitStartColumn(digit: Int): Int = (digit / 2) * PAIR_STRIDE + (digit % 2) * (DIGIT_WIDTH + DIGIT_GAP)

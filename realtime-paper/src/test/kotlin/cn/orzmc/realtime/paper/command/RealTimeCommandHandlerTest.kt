@@ -149,17 +149,18 @@ class RealTimeCommandHandlerTest {
         assertEquals(OutputResolution.SECOND, request.resolution)
         assertTrue(request.outputs.isEmpty())
         assertEquals(27 * 7, request.demoBlocks.size)
-        assertEquals(setOf("minecraft:deepslate_tiles"), request.demoBlocks.map { it.material }.toSet())
+        assertEquals(setOf("minecraft:black_concrete"), request.demoBlocks.map { it.material }.toSet())
         assertEquals(cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT, request.kind)
-        assertEquals(102, request.lamps.size)
+        assertTrue(request.lamps.isEmpty())
+        assertEquals(126, request.pixels.size)
         assertEquals(4, request.colons.size)
         assertEquals(true, request.enabled)
         // Placement axis is X_PLUS: the wall plane sits on x = 100 and digits grow +z.
-        assertTrue(request.lamps.all { it.x == 100 })
-        assertEquals(100, request.lamps.minOf { it.x })
+        assertTrue(request.pixels.all { it.x == 100 })
+        assertEquals(100, request.pixels.minOf { it.x })
         // Backing sits one block behind the wall plane (east = +x).
         assertEquals(setOf(101), request.demoBlocks.map { it.x }.toSet())
-        assertTrue(target.messages.any { it.contains("七段灯牌") && it.contains("106") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("七段灯牌") && it.contains("130") }, target.messages.toString())
     }
 
     @Test
@@ -174,10 +175,10 @@ class RealTimeCommandHandlerTest {
         val request = checkNotNull(administration.created)
         assertEquals("board-2", request.name)
         assertEquals(OutputResolution.SECOND, request.resolution)
-        assertEquals(102, request.lamps.size)
+        assertEquals(126, request.pixels.size)
         assertEquals(4, request.colons.size)
         assertEquals(27 * 7, request.demoBlocks.size)
-        assertTrue(target.messages.any { it.contains("board-2") && it.contains("106") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("board-2") && it.contains("130") }, target.messages.toString())
     }
 
     @Test
@@ -190,13 +191,13 @@ class RealTimeCommandHandlerTest {
 
         val request = checkNotNull(administration.created)
         assertEquals(OutputResolution.MINUTE, request.resolution)
-        assertEquals(68, request.lamps.size)
+        assertEquals(84, request.pixels.size)
         assertEquals(2, request.colons.size)
         assertEquals(17 * 7, request.demoBlocks.size)
-        assertEquals(setOf(-3), request.lamps.map { it.z }.toSet())
-        assertEquals(10, request.lamps.minOf { it.x })
-        assertEquals(70, request.lamps.maxOf { it.y })
-        assertEquals(26, request.lamps.maxOf { it.x })
+        assertEquals(setOf(-3), request.pixels.map { it.z }.toSet())
+        assertEquals(10, request.pixels.minOf { it.x })
+        assertEquals(70, request.pixels.maxOf { it.y })
+        assertEquals(26, request.pixels.maxOf { it.x })
         // Viewer faces north: backing sits behind the wall plane (north = -z), 17×7.
         assertEquals(setOf(-4), request.demoBlocks.map { it.z }.toSet())
         assertEquals((10..26).toSet(), request.demoBlocks.map { it.x }.toSet())
@@ -254,8 +255,16 @@ class RealTimeCommandHandlerTest {
                 outputs = emptyList(),
                 resolution = OutputResolution.MINUTE,
                 kind = cn.orzmc.realtime.core.device.DeviceKind.SEVEN_SEGMENT,
-                lamps =
-                    cn.orzmc.realtime.core.device.SevenSegmentDisplay.layout(
+                pixels =
+                    cn.orzmc.realtime.core.device.SevenSegmentDisplay.pixels(
+                        OutputResolution.MINUTE,
+                        LayoutAxis.X_PLUS,
+                        0,
+                        64,
+                        0,
+                    ),
+                colons =
+                    cn.orzmc.realtime.core.device.SevenSegmentDisplay.colons(
                         OutputResolution.MINUTE,
                         LayoutAxis.X_PLUS,
                         0,
@@ -272,12 +281,12 @@ class RealTimeCommandHandlerTest {
 
         target.messages.clear()
         handler.execute(target, arrayOf("wall"))
-        assertTrue(target.messages.any { it.contains("68 个段位") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("86 个段位") }, target.messages.toString())
 
         target.messages.clear()
         handler.execute(target, arrayOf("help", "board"))
         assertTrue(target.messages.any { it.contains("/rtime board [名字]") }, target.messages.toString())
-        assertTrue(target.messages.any { it.contains("106") }, target.messages.toString())
+        assertTrue(target.messages.any { it.contains("130") }, target.messages.toString())
         assertTrue(target.messages.any { it.contains("黑色混凝土") }, target.messages.toString())
     }
 
@@ -1014,6 +1023,7 @@ class RealTimeCommandHandlerTest {
                     kind = request.kind,
                     lamps = request.lamps,
                     colons = request.colons,
+                    pixels = request.pixels,
                 )
             devices += device
             return device
@@ -1047,6 +1057,7 @@ class RealTimeCommandHandlerTest {
                     kind = current.kind,
                     lamps = current.lamps,
                     colons = current.colons,
+                    pixels = current.pixels,
                 )
             devices[devices.indexOfFirst { it.id == id }] = updated
             return updated
@@ -1070,6 +1081,7 @@ class RealTimeCommandHandlerTest {
                     kind = current.kind,
                     lamps = current.lamps,
                     colons = current.colons,
+                    pixels = current.pixels,
                 )
             devices[devices.indexOfFirst { it.id == id }] = updated
             return updated

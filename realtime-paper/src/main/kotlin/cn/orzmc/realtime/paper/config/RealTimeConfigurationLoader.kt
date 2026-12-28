@@ -278,8 +278,8 @@ class RealTimeConfigurationLoader {
                 "command.board.built" to
                     "{prefix}&a已建好七段灯牌 &f{name} &8· &7{resolution} · &7{lamps} 个段位 &8· {state}",
                 "command.board.hint" to
-                    "{prefix}&7默认 second（23×7、106 段，含闪烁冒号），&fminute &7为 15×7、70 段；" +
-                    "数字以 HH:MM:SS/HH:MM 形式显示（冒号每 0.5 秒闪烁），背面是深板岩瓦背板；" +
+                    "{prefix}&7默认 second（27×7、130 段，含闪烁冒号），&fminute &7为 17×7、86 段；" +
+                    "数字用 3×7 点阵显示 HH:MM:SS/HH:MM（冒号每 0.5 秒闪烁），背面是一整面黑色混凝土背板；" +
                     "&f/rtime off {name}&7 熄灭为黑（保留段位/背板）、&f/rtime on {name}&7 恢复、&f/rtime remove {name}&7 拆除。",
                 "command.board.unknown-option" to
                     "{prefix}&c不认识的参数：&f{value} &7（可用：second / minute / at <x y z> / facing <朝向>）",
@@ -343,9 +343,10 @@ class RealTimeConfigurationLoader {
                     "{prefix}&7默认原点：准星方块外侧的空中那格（没对着方块就是站着那格）；&fmanual &7建完是关机状态，" +
                     "需要逐个 &fplace&7；&fnodisplay &7不放比较器/灯。",
                 "command.help.board-note" to
-                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond（默认）&7= 6 位 106 段（23×7，带闪烁冒号），" +
-                    "&fminute &7= 4 位 70 段（15×7）；亮段为红石灯、暗段为黑色混凝土；数字格式 HH:MM:SS / HH:MM，" +
-                    "冒号每 0.5 秒闪烁；背面为深板岩瓦背板（挡住反面，墙上的既有方块会被保留）；灯位只能是空气或灯牌自己的方块。",
+                    "{prefix}&7锚点是灯牌左下角，向右上展开；&fsecond（默认）&7= 6 位 130 段（27×7，126 点阵格 + 4 冒号点），" +
+                    "&fminute &7= 4 位 86 段（17×7，84 + 2）；每个数字是 3×7 点阵（亮=红石灯、暗=黑色混凝土），" +
+                    "笔画连贯（0 边框连续、1/4/7 右列通高）；背面为黑色混凝土背板（挡住反面，墙上的既有方块会被保留）；" +
+                    "冒号每 0.5 秒闪烁；灯位只能是空气或灯牌自己的方块。",
                 "command.help.toggle-note" to
                     "{prefix}&7关机只是取走讲台里的书：讲台留着，比较器读数归零；开机前所有槽位都要有位置。",
                 "command.help.place-note" to

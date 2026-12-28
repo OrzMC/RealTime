@@ -51,16 +51,17 @@ class RedstoneDeviceManagerBoardTest {
         fixture.runPendingRegions()
 
         val board = fixture.initialState.devices.single()
-        assertEquals(68, board.lamps.size)
+        assertEquals(84, board.pixels.size)
         assertEquals(2, board.colons.size)
-        board.lamps.forEach { lamp ->
-            val expected = SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
+        board.pixels.forEach { pixel ->
+            val expected =
+                SevenSegmentDisplay.isPixelLit(fixture.digitsAtStart[pixel.digit], pixel.row, pixel.column)
             assertEquals(
                 if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
-                fixture.typeAt(lamp.x, lamp.y, lamp.z),
-                "lamp $lamp",
+                fixture.typeAt(pixel.x, pixel.y, pixel.z),
+                "pixel $pixel",
             )
-            assertEquals(expected, fixture.litAt(lamp.x, lamp.y, lamp.z), "lamp $lamp")
+            assertEquals(expected, fixture.litAt(pixel.x, pixel.y, pixel.z), "pixel $pixel")
         }
         board.colons.forEach { colon ->
             assertEquals(Material.REDSTONE_LAMP, fixture.typeAt(colon.x, colon.y, colon.z))
@@ -69,12 +70,12 @@ class RedstoneDeviceManagerBoardTest {
         assertEquals(17 * 7, board.demoBlocks.size)
         assertTrue(
             board.demoBlocks.all {
-                fixture.typeAt(it.x, it.y, it.z) == Material.DEEPSLATE_TILES
+                fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE
             },
         )
         assertEquals(1, fixture.manager.snapshot().configuredBoards)
-        assertEquals(70, fixture.manager.snapshot().configuredLamps)
-        assertEquals(70L, fixture.manager.snapshot().powerChanges)
+        assertEquals(86, fixture.manager.snapshot().configuredLamps)
+        assertEquals(86L, fixture.manager.snapshot().powerChanges)
         assertEquals(0L, fixture.manager.snapshot().writeFailures)
         assertEquals(0L, fixture.manager.snapshot().invalidOutputBlocks)
         // Direct-driven lamps must never run neighbour updates: a redstone lamp
@@ -88,7 +89,7 @@ class RedstoneDeviceManagerBoardTest {
         fixture.startAndRefresh()
         fixture.runPendingRegions()
         val board = fixture.initialState.devices.single()
-        assertTrue(board.lamps.any { fixture.litAt(it.x, it.y, it.z) })
+        assertTrue(board.pixels.any { fixture.litAt(it.x, it.y, it.z) })
 
         val disabled = copyBoard(board, enabled = false)
         fixture.replaceState(fixture.initialState.copy(devices = listOf(disabled)))
@@ -96,12 +97,12 @@ class RedstoneDeviceManagerBoardTest {
         fixture.runPendingRegions()
 
         assertEquals(0, fixture.physicsTrueUpdates())
-        assertTrue(board.lamps.all { fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
-        assertTrue(board.lamps.none { fixture.litAt(it.x, it.y, it.z) })
+        assertTrue(board.pixels.all { fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
+        assertTrue(board.pixels.none { fixture.litAt(it.x, it.y, it.z) })
         assertTrue(board.colons.all { fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
         assertTrue(
             board.demoBlocks.all {
-                fixture.typeAt(it.x, it.y, it.z) == Material.DEEPSLATE_TILES
+                fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE
             },
         )
 
@@ -110,10 +111,10 @@ class RedstoneDeviceManagerBoardTest {
         fixture.requestRefresh()
         fixture.runPendingRegions()
 
-        board.lamps.forEach { lamp ->
+        board.pixels.forEach { pixel ->
             assertEquals(
-                SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment),
-                fixture.litAt(lamp.x, lamp.y, lamp.z),
+                SevenSegmentDisplay.isPixelLit(fixture.digitsAtStart[pixel.digit], pixel.row, pixel.column),
+                fixture.litAt(pixel.x, pixel.y, pixel.z),
             )
         }
     }
@@ -122,7 +123,7 @@ class RedstoneDeviceManagerBoardTest {
     fun `never overwrites a player block at a lamp position`() {
         val fixture = fixture(OutputResolution.MINUTE)
         val board = fixture.initialState.devices.single()
-        val first = board.lamps.first()
+        val first = board.pixels.first()
         fixture.setCell(first.x, first.y, first.z, Material.STONE)
 
         fixture.startAndRefresh()
@@ -130,11 +131,12 @@ class RedstoneDeviceManagerBoardTest {
 
         assertEquals(Material.STONE, fixture.typeAt(first.x, first.y, first.z))
         assertTrue(fixture.manager.snapshot().invalidOutputBlocks > 0)
-        board.lamps.drop(1).forEach { lamp ->
-            val expected = SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
+        board.pixels.drop(1).forEach { pixel ->
+            val expected =
+                SevenSegmentDisplay.isPixelLit(fixture.digitsAtStart[pixel.digit], pixel.row, pixel.column)
             assertEquals(
                 if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
-                fixture.typeAt(lamp.x, lamp.y, lamp.z),
+                fixture.typeAt(pixel.x, pixel.y, pixel.z),
             )
         }
     }
@@ -158,12 +160,12 @@ class RedstoneDeviceManagerBoardTest {
         assertTrue(fixture.manager.snapshot().powerChanges > before)
         val secondOnes = 5
         val board = fixture.initialState.devices.single()
-        board.lamps.filter { it.digit == secondOnes }.forEach { lamp ->
-            val expected = SevenSegmentDisplay.isLit(1, lamp.segment)
-            assertEquals(expected, fixture.litAt(lamp.x, lamp.y, lamp.z))
+        board.pixels.filter { it.digit == secondOnes }.forEach { pixel ->
+            val expected = SevenSegmentDisplay.isPixelLit(1, pixel.row, pixel.column)
+            assertEquals(expected, fixture.litAt(pixel.x, pixel.y, pixel.z))
             assertEquals(
                 if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
-                fixture.typeAt(lamp.x, lamp.y, lamp.z),
+                fixture.typeAt(pixel.x, pixel.y, pixel.z),
             )
         }
     }
@@ -172,17 +174,17 @@ class RedstoneDeviceManagerBoardTest {
     fun `skips an unloaded chunk and fills it in when the chunk loads`() {
         val fixture = fixture(OutputResolution.MINUTE)
         val board = fixture.initialState.devices.single()
-        val targetChunk = (board.lamps.first().x shr 4) to (board.lamps.first().z shr 4)
+        val targetChunk = (board.pixels.first().x shr 4) to (board.pixels.first().z shr 4)
         fixture.loadedChunks.remove(targetChunk)
         val skipped =
-            board.lamps.count { (it.x shr 4) == targetChunk.first && (it.z shr 4) == targetChunk.second } +
+            board.pixels.count { (it.x shr 4) == targetChunk.first && (it.z shr 4) == targetChunk.second } +
                 board.colons.count { (it.x shr 4) == targetChunk.first && (it.z shr 4) == targetChunk.second }
 
         fixture.startAndRefresh()
         fixture.runPendingRegions()
 
         assertEquals(skipped.toLong(), fixture.manager.snapshot().unloadedChunkSkips)
-        board.lamps
+        board.pixels
             .filter { (it.x shr 4) == targetChunk.first && (it.z shr 4) == targetChunk.second }
             .forEach { assertEquals(Material.AIR, fixture.typeAt(it.x, it.y, it.z)) }
 
@@ -199,15 +201,16 @@ class RedstoneDeviceManagerBoardTest {
         fixture.manager.onChunkLoad(ChunkLoadEvent(chunk, false))
         fixture.runPendingRegions()
 
-        board.lamps
+        board.pixels
             .filter { (it.x shr 4) == targetChunk.first && (it.z shr 4) == targetChunk.second }
-            .forEach { lamp ->
-                val expected = SevenSegmentDisplay.isLit(fixture.digitsAtStart[lamp.digit], lamp.segment)
+            .forEach { pixel ->
+                val expected =
+                    SevenSegmentDisplay.isPixelLit(fixture.digitsAtStart[pixel.digit], pixel.row, pixel.column)
                 assertEquals(
                     if (expected) Material.REDSTONE_LAMP else Material.BLACK_CONCRETE,
-                    fixture.typeAt(lamp.x, lamp.y, lamp.z),
+                    fixture.typeAt(pixel.x, pixel.y, pixel.z),
                 )
-                assertEquals(expected, fixture.litAt(lamp.x, lamp.y, lamp.z))
+                assertEquals(expected, fixture.litAt(pixel.x, pixel.y, pixel.z))
             }
     }
 
@@ -223,7 +226,7 @@ class RedstoneDeviceManagerBoardTest {
         fixture.runPendingRegions()
 
         // Module disabled means no world writes: an empty area stays air.
-        assertTrue(board.lamps.all { fixture.typeAt(it.x, it.y, it.z) == Material.AIR })
+        assertTrue(board.pixels.all { fixture.typeAt(it.x, it.y, it.z) == Material.AIR })
         assertTrue(board.demoBlocks.all { fixture.typeAt(it.x, it.y, it.z) == Material.AIR })
         assertTrue(board.colons.all { fixture.typeAt(it.x, it.y, it.z) == Material.AIR })
         assertEquals(0, fixture.physicsTrueUpdates())
@@ -232,14 +235,14 @@ class RedstoneDeviceManagerBoardTest {
         val placed = fixture(OutputResolution.MINUTE)
         placed.startAndRefresh()
         placed.runPendingRegions()
-        assertTrue(board.lamps.any { placed.litAt(it.x, it.y, it.z) })
+        assertTrue(board.pixels.any { placed.litAt(it.x, it.y, it.z) })
         placed.replaceState(
             placed.initialState.copy(redstoneConfiguration = RedstoneConfiguration(enabled = false)),
         )
         placed.requestRefresh()
         placed.runPendingRegions()
-        assertTrue(board.lamps.all { placed.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
-        assertTrue(board.lamps.none { placed.litAt(it.x, it.y, it.z) })
+        assertTrue(board.pixels.all { placed.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
+        assertTrue(board.pixels.none { placed.litAt(it.x, it.y, it.z) })
         assertTrue(board.demoBlocks.all { placed.typeAt(it.x, it.y, it.z) == Material.AIR })
         assertTrue(board.colons.all { placed.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
         assertEquals(0, placed.physicsTrueUpdates())
@@ -251,7 +254,7 @@ class RedstoneDeviceManagerBoardTest {
         fixture.startAndRefresh()
         fixture.runPendingRegions()
         val board = fixture.initialState.devices.single()
-        val beforeSegments = board.lamps.associate { Triple(it.x, it.y, it.z) to fixture.typeAt(it.x, it.y, it.z) }
+        val beforeSegments = board.pixels.associate { Triple(it.x, it.y, it.z) to fixture.typeAt(it.x, it.y, it.z) }
         assertTrue(board.colons.all { fixture.typeAt(it.x, it.y, it.z) == Material.REDSTONE_LAMP })
 
         fixture.advanceMillis(500)
@@ -259,10 +262,10 @@ class RedstoneDeviceManagerBoardTest {
         fixture.runPendingRegions()
 
         assertTrue(board.colons.all { fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE })
-        board.lamps.forEach { lamp ->
+        board.pixels.forEach { pixel ->
             assertEquals(
-                beforeSegments.getValue(Triple(lamp.x, lamp.y, lamp.z)),
-                fixture.typeAt(lamp.x, lamp.y, lamp.z),
+                beforeSegments.getValue(Triple(pixel.x, pixel.y, pixel.z)),
+                fixture.typeAt(pixel.x, pixel.y, pixel.z),
             )
         }
 
@@ -286,7 +289,7 @@ class RedstoneDeviceManagerBoardTest {
         assertEquals(0L, fixture.manager.snapshot().invalidOutputBlocks)
         assertTrue(
             board.demoBlocks.drop(1).all {
-                fixture.typeAt(it.x, it.y, it.z) == Material.DEEPSLATE_TILES
+                fixture.typeAt(it.x, it.y, it.z) == Material.BLACK_CONCRETE
             },
         )
     }
@@ -306,6 +309,7 @@ class RedstoneDeviceManagerBoardTest {
             board.kind,
             board.lamps,
             board.colons,
+            board.pixels,
         )
 
     private class Cell(
@@ -487,7 +491,7 @@ class RedstoneDeviceManagerBoardTest {
                 commandFormat = "uuuu-MM-dd HH:mm:ss XXX",
                 messages = emptyMap(),
             )
-        val lamps = SevenSegmentDisplay.layout(resolution, LayoutAxis.X_PLUS, 0, 64, 0)
+        val pixels = SevenSegmentDisplay.pixels(resolution, LayoutAxis.X_PLUS, 0, 64, 0)
         val colons = SevenSegmentDisplay.colons(resolution, LayoutAxis.X_PLUS, 0, 64, 0)
         val board =
             RedstoneDevice(
@@ -499,8 +503,8 @@ class RedstoneDeviceManagerBoardTest {
                 resolution = resolution,
                 demoBlocks = SevenSegmentDisplay.backing(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
                 kind = DeviceKind.SEVEN_SEGMENT,
-                lamps = lamps,
                 colons = colons,
+                pixels = pixels,
             )
         var runtimeState =
             RuntimeState(

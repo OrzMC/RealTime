@@ -137,7 +137,7 @@ class YamlDeviceRepositoryTest {
     }
 
     @Test
-    fun `persists and reloads a seven-segment board with its lamps`() {
+    fun `persists and reloads a seven-segment board with its pixels`() {
         val repository = YamlDeviceRepository(temporaryDirectory.toFile())
         val board = board()
 
@@ -147,12 +147,36 @@ class YamlDeviceRepositoryTest {
         assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
         assertEquals(OutputResolution.MINUTE, loaded.resolution)
         assertTrue(loaded.outputs.isEmpty())
-        assertEquals(board.lamps, loaded.lamps)
+        assertTrue(loaded.lamps.isEmpty())
+        assertEquals(board.pixels, loaded.pixels)
+        assertEquals(84, loaded.pixels.size)
         assertEquals(board.colons, loaded.colons)
         assertEquals(board.demoBlocks, loaded.demoBlocks)
-        assertEquals("minecraft:deepslate_tiles", loaded.demoBlocks.first().data)
-        assertTrue(loaded.hasLamps)
-        assertEquals(68 + 2, loaded.segmentCount)
+        assertEquals("minecraft:black_concrete", loaded.demoBlocks.first().data)
+        assertEquals(84 + 2, loaded.segmentCount)
+    }
+
+    @Test
+    fun `legacy segment-cell board still loads without losing its lamps`() {
+        val repository = YamlDeviceRepository(temporaryDirectory.toFile())
+        val legacy =
+            RedstoneDevice(
+                id = UUID.randomUUID(),
+                name = "old-board",
+                worldName = "world",
+                enabled = true,
+                outputs = emptyList(),
+                resolution = OutputResolution.MINUTE,
+                kind = DeviceKind.SEVEN_SEGMENT,
+                lamps = SevenSegmentDisplay.layout(OutputResolution.MINUTE, LayoutAxis.X_PLUS, 0, 64, 0),
+            )
+
+        repository.save(DeviceStoreSnapshot(listOf(legacy)))
+
+        val loaded = repository.loadStore().devices.single()
+        assertTrue(loaded.pixels.isEmpty())
+        assertEquals(legacy.lamps, loaded.lamps)
+        assertEquals(68, loaded.segmentCount)
     }
 
     @Test
@@ -200,9 +224,9 @@ class YamlDeviceRepositoryTest {
         val loaded = repository.loadStore().cleanupJobs.single()
         assertEquals(DeviceKind.SEVEN_SEGMENT, loaded.kind)
         assertTrue(loaded.outputs.isEmpty())
-        assertEquals(17 * 7 + 68 + 2, loaded.display.size)
-        assertEquals(17 * 7, loaded.display.count { it.block.material == "minecraft:deepslate_tiles" })
-        assertEquals(68 + 2, loaded.display.count { it.block.material == "minecraft:redstone_lamp" })
+        assertEquals(17 * 7 + 84 + 2, loaded.display.size)
+        assertEquals(17 * 7, loaded.display.count { it.block.material == "minecraft:black_concrete" })
+        assertEquals(84 + 2, loaded.display.count { it.block.material == "minecraft:redstone_lamp" })
         assertEquals(loaded, job)
     }
 
@@ -337,7 +361,7 @@ class YamlDeviceRepositoryTest {
         resolution = resolution,
         demoBlocks = SevenSegmentDisplay.backing(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
         kind = DeviceKind.SEVEN_SEGMENT,
-        lamps = SevenSegmentDisplay.layout(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
+        pixels = SevenSegmentDisplay.pixels(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
         colons = SevenSegmentDisplay.colons(resolution, LayoutAxis.X_PLUS, 0, 64, 0),
     )
 

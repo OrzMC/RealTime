@@ -84,12 +84,12 @@ See [isolated Agent worktrees](docs/development/agent-worktrees.md) for the mult
   machine has room — **the lectern appears immediately**, facing you. Authoring is bounded by
   `limits.allowed-areas` / `max-devices` / `edit-cooldown-seconds` and split permissions.
 - **Direct-driven seven-segment board**: `/rtime board` (name/options all optional; auto-named `board-N`, default
-  `second` = `HH:MM:SS`, add `minute` for the smaller `HH:MM` clock) builds a 3×7-per-digit display in front of the
-  player and drives each segment/colon cell directly from the wall clock: lit = redstone lamp, dark = black concrete for
-  strong daylight contrast, blinking `:` separators every 0.5 s, and a dark `deepslate_tiles` backing panel behind the
-  cells so the back is flat and unmistakable. No decoder to build and no comparator wiring needed; it shows the same time
-  digits as the signal clocks (no date yet), shares `on`/`off`/`remove` and the cleanup queue, and is safe across Folia
-  regions because cells are independent blocks.
+  `second` = `HH:MM:SS`, add `minute` for the smaller `HH:MM` clock) builds connected 3×7 pixel glyphs (21 cells per
+  digit) in front of the player and drives each cell directly from the wall clock: lit = redstone lamp, dark = black
+  concrete for strong daylight contrast, blinking `:` separators every 0.5 s, and a matching black-concrete backing panel
+  behind the cells so the back is flat and unmistakable. No decoder to build and no comparator wiring needed; it shows
+  the same time digits as the signal clocks (no date yet), shares `on`/`off`/`remove` and the cleanup queue, and is safe
+  across Folia regions because cells are independent blocks.
 - **Durable lifecycle**: turning a clock off keeps its lecterns and drops the book (comparator reads 0); `remove`
   queues a crash-safe cleanup job, and a `NEEDS_ATTENTION` entry means "that block is not ours" — never overwritten,
   retry it or dismiss the job.

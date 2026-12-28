@@ -392,7 +392,7 @@ class RealTimeCommandHandler(
         val worldName = placement.worldName
         val axis = spec.facing ?: placement.axis ?: LayoutAxis.X_PLUS
         val name = invocation.name ?: nextBoardName(administration.list())
-        val lamps = SevenSegmentDisplay.layout(spec.resolution, axis, origin.x, origin.y, origin.z)
+        val pixels = SevenSegmentDisplay.pixels(spec.resolution, axis, origin.x, origin.y, origin.z)
         val colons = SevenSegmentDisplay.colons(spec.resolution, axis, origin.x, origin.y, origin.z)
         val backing = SevenSegmentDisplay.backing(spec.resolution, axis, origin.x, origin.y, origin.z)
         if (!acquireEditSlot(target, state)) return
@@ -407,7 +407,7 @@ class RealTimeCommandHandler(
                     demoBlocks = backing,
                     enabled = true,
                     kind = DeviceKind.SEVEN_SEGMENT,
-                    lamps = lamps,
+                    pixels = pixels,
                     colons = colons,
                 ),
             )

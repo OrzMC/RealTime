@@ -103,7 +103,7 @@ class DeviceCleanupManagerDemoTest {
             mutableMapOf(
                 Triple(0, 65, 0) to Material.REDSTONE_LAMP,
                 Triple(4, 65, 0) to Material.BLACK_CONCRETE,
-                Triple(8, 65, 0) to Material.DEEPSLATE_TILES,
+                Triple(8, 65, 0) to Material.BLACK_CONCRETE,
                 Triple(12, 65, 0) to Material.STONE,
             )
         val mutableWorld =
@@ -165,8 +165,8 @@ class DeviceCleanupManagerDemoTest {
                     listOf(
                         DeviceCleanupDemo(DemoBlock(0, 65, 0, "minecraft:redstone_lamp")),
                         DeviceCleanupDemo(DemoBlock(4, 65, 0, "minecraft:redstone_lamp")),
-                        DeviceCleanupDemo(DemoBlock(8, 65, 0, "minecraft:deepslate_tiles")),
-                        DeviceCleanupDemo(DemoBlock(12, 65, 0, "minecraft:deepslate_tiles")),
+                        DeviceCleanupDemo(DemoBlock(8, 65, 0, "minecraft:black_concrete")),
+                        DeviceCleanupDemo(DemoBlock(12, 65, 0, "minecraft:black_concrete")),
                     ),
                 kind = DeviceKind.SEVEN_SEGMENT,
             )

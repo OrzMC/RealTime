@@ -93,10 +93,63 @@ class SevenSegmentDisplayTest {
     }
 
     @Test
+    fun `pixel glyphs keep connected strokes and full height for every digit`() {
+        assertEquals(126, SevenSegmentDisplay.pixelCount(OutputResolution.SECOND))
+        assertEquals(84, SevenSegmentDisplay.pixelCount(OutputResolution.MINUTE))
+        assertEquals(130, SevenSegmentDisplay.pixelSegmentCount(OutputResolution.SECOND))
+        assertEquals(86, SevenSegmentDisplay.pixelSegmentCount(OutputResolution.MINUTE))
+
+        // 0: border lit all around, middle row only the centre is dark.
+        listOf(0, 1, 2).forEach { assertTrue(SevenSegmentDisplay.isPixelLit(0, 0, it)) }
+        listOf(1, 2, 3, 4, 5).forEach { row ->
+            assertTrue(SevenSegmentDisplay.isPixelLit(0, row, 0), "0 left row $row")
+            assertTrue(SevenSegmentDisplay.isPixelLit(0, row, 2), "0 right row $row")
+            assertFalse(SevenSegmentDisplay.isPixelLit(0, row, 1), "0 centre row $row")
+        }
+        listOf(0, 1, 2).forEach { assertTrue(SevenSegmentDisplay.isPixelLit(0, 6, it)) }
+
+        // 1: right column lit from top to bottom.
+        (0 until 7).forEach { row ->
+            assertTrue(SevenSegmentDisplay.isPixelLit(1, row, 2), "1 right row $row")
+            assertFalse(SevenSegmentDisplay.isPixelLit(1, row, 0))
+            assertFalse(SevenSegmentDisplay.isPixelLit(1, row, 1))
+        }
+        // 4 and 7 also keep a full-height right column.
+        (0 until 7).forEach { row ->
+            assertTrue(SevenSegmentDisplay.isPixelLit(4, row, 2), "4 right row $row")
+            assertTrue(SevenSegmentDisplay.isPixelLit(7, row, 2), "7 right row $row")
+        }
+        assertTrue(SevenSegmentDisplay.isPixelLit(4, 0, 0))
+        assertTrue(SevenSegmentDisplay.isPixelLit(4, 3, 0))
+        assertTrue(SevenSegmentDisplay.isPixelLit(4, 3, 1))
+
+        // Every digit uses the full 3×7 height (top and bottom rows both lit).
+        for (digit in 0..9) {
+            assertTrue((0..2).any { SevenSegmentDisplay.isPixelLit(digit, 0, it) }, "digit $digit top")
+            assertTrue((0..2).any { SevenSegmentDisplay.isPixelLit(digit, 6, it) }, "digit $digit bottom")
+        }
+    }
+
+    @Test
+    fun `pixel layout covers every digit and coordinate exactly once`() {
+        for (resolution in OutputResolution.entries) {
+            val pixels = SevenSegmentDisplay.pixels(resolution, LayoutAxis.X_PLUS, 10, 70, 5)
+            assertEquals(SevenSegmentDisplay.pixelCount(resolution), pixels.size)
+            assertEquals(pixels.size, pixels.map { Triple(it.x, it.y, it.z) }.toSet().size)
+            assertEquals(
+                resolution.digitCount * 7 * 3,
+                pixels.map { Triple(it.digit, it.row, it.column) }.toSet().size,
+            )
+            assertTrue(pixels.all { it.x == 10 })
+        }
+    }
+
+    @Test
     fun `backing panel covers the full display rectangle one layer behind`() {
         val minuteNorth = SevenSegmentDisplay.backing(OutputResolution.MINUTE, LayoutAxis.Z_MINUS, 0, 70, 0)
         assertEquals(17 * 7, minuteNorth.size)
         assertTrue(minuteNorth.all { it.data == SevenSegmentDisplay.BACKING_DATA })
+        assertEquals("minecraft:black_concrete", SevenSegmentDisplay.BACKING_DATA)
         assertEquals(setOf(-1), minuteNorth.map { it.z }.toSet())
         assertEquals((0..16).toSet(), minuteNorth.map { it.x }.toSet())
         assertEquals((70..76).toSet(), minuteNorth.map { it.y }.toSet())

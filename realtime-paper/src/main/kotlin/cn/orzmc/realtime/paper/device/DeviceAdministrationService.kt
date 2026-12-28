@@ -5,6 +5,7 @@ import cn.orzmc.realtime.core.device.DeviceKind
 import cn.orzmc.realtime.core.device.DeviceOutput
 import cn.orzmc.realtime.core.device.DisplayColon
 import cn.orzmc.realtime.core.device.DisplayLamp
+import cn.orzmc.realtime.core.device.DisplayPixel
 import cn.orzmc.realtime.core.device.OutputResolution
 import cn.orzmc.realtime.core.device.RedstoneDevice
 import cn.orzmc.realtime.paper.command.RuntimeState
@@ -44,6 +45,7 @@ data class DeviceCreateRequest(
     val kind: DeviceKind = DeviceKind.LECTERN,
     val lamps: List<DisplayLamp> = emptyList(),
     val colons: List<DisplayColon> = emptyList(),
+    val pixels: List<DisplayPixel> = emptyList(),
 )
 
 /** Thrown when a clock is created with a name another clock already uses. */
@@ -130,6 +132,7 @@ class DeviceAdministrationService(
                     kind = currentDevice.kind,
                     lamps = currentDevice.lamps,
                     colons = currentDevice.colons,
+                    pixels = currentDevice.pixels,
                 )
             val updatedDevices =
                 currentState.devices.map { device ->
@@ -165,6 +168,9 @@ class DeviceAdministrationService(
             request.colons.forEach { colon ->
                 requireAllowed(currentState, request.worldName, DeviceOutput(0, colon.x, colon.y, colon.z))
             }
+            request.pixels.forEach { pixel ->
+                requireAllowed(currentState, request.worldName, DeviceOutput(0, pixel.x, pixel.y, pixel.z))
+            }
             val taken = occupiedPositions(currentState)
             request.outputs.filterNot(DeviceOutput::unplaced).forEach { output ->
                 if (Position(request.worldName, output.x, output.y, output.z) in taken) {
@@ -186,6 +192,11 @@ class DeviceAdministrationService(
                     throw DeviceOutputConflictException(colon.x, colon.y, colon.z)
                 }
             }
+            request.pixels.forEach { pixel ->
+                if (Position(request.worldName, pixel.x, pixel.y, pixel.z) in taken) {
+                    throw DeviceOutputConflictException(pixel.x, pixel.y, pixel.z)
+                }
+            }
 
             val device =
                 RedstoneDevice(
@@ -199,6 +210,7 @@ class DeviceAdministrationService(
                     kind = request.kind,
                     lamps = request.lamps,
                     colons = request.colons,
+                    pixels = request.pixels,
                 )
             val updatedDevices = currentState.devices + device
 
@@ -249,6 +261,7 @@ class DeviceAdministrationService(
                     kind = currentDevice.kind,
                     lamps = currentDevice.lamps,
                     colons = currentDevice.colons,
+                    pixels = currentDevice.pixels,
                 )
             val updatedDevices =
                 currentState.devices.map { device ->
@@ -314,6 +327,14 @@ class DeviceAdministrationService(
                         Position(device.worldName, colon.x, colon.y, colon.z)
                     }
                 }
+        val pixels =
+            state.devices
+                .asSequence()
+                .flatMap { device ->
+                    device.pixels.asSequence().map { pixel ->
+                        Position(device.worldName, pixel.x, pixel.y, pixel.z)
+                    }
+                }
         val reserved =
             state.cleanupJobs
                 .asSequence()
@@ -328,7 +349,7 @@ class DeviceAdministrationService(
                         }
                     slots + display
                 }
-        return (active + demo + lamps + colons + reserved).toSet()
+        return (active + demo + lamps + colons + pixels + reserved).toSet()
     }
 
     private data class Position(
