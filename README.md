@@ -75,8 +75,9 @@ See [isolated Agent worktrees](docs/development/agent-worktrees.md) for the mult
 - **Real-world time** with an explicit `ZoneId` (default `Asia/Shanghai`), `/rtime`, and optional PlaceholderAPI
   placeholders.
 - **Reading is two commands**: `/rtime` (time plus every clock) and `/rtime <name>` (one clock in detail). Writing is
-  `create`, `on`/`off`, `place`, `remove`, with `status`/`cleanup`/`reload` for operators. Tab completion covers clock
-  names, options and slot numbers; removed verbs (`info`, `list`, `device`, `demo`, `set`) answer with their
+  `create`, `on`/`off`, `place`, `remove`, with `status`/`cleanup`/`reload` for operators. Top-level Tab completion
+  lists only verbs; clock names complete after `on`/`off`/`place`/`remove`, and `/rtime` overview rows are clickable.
+  Options and slot numbers complete in place; removed verbs (`info`, `list`, `device`, `demo`, `set`) answer with their
   replacement.
 - **Lectern clocks**: one lectern per digit holding a plugin-authored 15-page book, so a comparator reads
   `digit + 1` with no decoding — six slots for `HHmmss`, four for `HHmm`. Seconds are the default resolution.

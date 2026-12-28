@@ -18,20 +18,34 @@ class CommandCompletionTest {
     ): List<String> = CommandCompletion.complete(arrayOf(*args), devices, listOf(jobId)) { it in permissions }
 
     @Test
-    fun `the first token is verbs plus clock names the sender may read`() {
+    fun `the first token is only the fixed verb list`() {
         assertEquals(
-            listOf("lobby", "wall", "create", "board", "place", "on", "off", "remove", "status", "cleanup", "update", "reload", "help"),
+            listOf("create", "board", "place", "on", "off", "remove", "status", "cleanup", "update", "reload", "help"),
             complete(""),
         )
         assertEquals(listOf("create", "cleanup"), complete("c"))
         assertEquals(listOf("board"), complete("b"))
-        assertEquals(listOf("lobby"), complete("lo"))
+        assertEquals(emptyList<String>(), complete("lo"))
         assertEquals(listOf("status"), complete("stat"))
     }
 
     @Test
+    fun `the first token stays fixed no matter how many clocks exist`() {
+        val manyDevices =
+            (1..50).map {
+                CompletionDevice("clock-$it", enabled = true, slots = 6)
+            }
+
+        val expected =
+            listOf("create", "board", "place", "on", "off", "remove", "status", "cleanup", "update", "reload", "help")
+        assertEquals(expected, complete("", devices = manyDevices))
+        assertEquals(listOf("create", "cleanup"), complete("c", devices = manyDevices))
+        assertEquals(listOf("board"), complete("b", devices = manyDevices))
+    }
+
+    @Test
     fun `the first token only offers what the sender may run`() {
-        assertEquals(listOf("lobby", "wall", "status", "cleanup", "help"), complete("", permissions = VIEW_ONLY))
+        assertEquals(listOf("status", "cleanup", "help"), complete("", permissions = VIEW_ONLY))
         assertEquals(listOf("help"), complete("", permissions = emptySet()))
     }
 

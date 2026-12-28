@@ -163,29 +163,33 @@ class RealTimeCommandHandler(
                     } else {
                         ""
                     }
-                target.sendMessage(
-                    if (device.isSevenSegmentBoard) {
-                        state.messages.render(
-                            "command.overview.board-item",
-                            mapOf(
-                                "state" to deviceStateLabel(state, device.enabled),
-                                "name" to device.name,
-                                "resolution" to device.resolution.label,
-                            ),
-                        )
-                    } else {
-                        state.messages.render(
-                            "command.overview.item",
-                            mapOf(
-                                "state" to deviceStateLabel(state, device.enabled),
-                                "name" to device.name,
-                                "resolution" to device.resolution.label,
-                                "count" to device.outputCount.toString(),
-                                "extra" to extra,
-                            ),
-                        )
-                    },
-                )
+                if (device.isSevenSegmentBoard) {
+                    sendClickable(
+                        target,
+                        state,
+                        "command.overview.board-item",
+                        mapOf(
+                            "state" to deviceStateLabel(state, device.enabled),
+                            "name" to device.name,
+                            "resolution" to device.resolution.label,
+                        ),
+                        suggest = "/rtime ${device.name}",
+                    )
+                } else {
+                    sendClickable(
+                        target,
+                        state,
+                        "command.overview.item",
+                        mapOf(
+                            "state" to deviceStateLabel(state, device.enabled),
+                            "name" to device.name,
+                            "resolution" to device.resolution.label,
+                            "count" to device.outputCount.toString(),
+                            "extra" to extra,
+                        ),
+                        suggest = "/rtime ${device.name}",
+                    )
+                }
             }
         }
         val pending = state.cleanupJobs.size
